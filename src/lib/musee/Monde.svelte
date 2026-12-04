@@ -14,7 +14,7 @@
 	import type { EreId } from '../types';
 	import type { Monde } from '../monde/scene';
 	import FicheMonde from './FicheMonde.svelte';
-	import Bureau2006 from './Bureau2006.svelte';
+	import Scene2006 from './Scene2006.svelte';
 
 	/** Distance de molette pour tout le voyage, en écrans. */
 	const ECRANS = 11;
@@ -118,7 +118,7 @@
 	function toucheBouge(e: TouchEvent) {
 		if (doigt === null || fiche) return;
 		const y = e.touches[0].clientY;
-		if ((e.target as HTMLElement | null)?.closest('.recit, .fiche, .xp .liste, .xp .taches')) {
+		if ((e.target as HTMLElement | null)?.closest('.recit, .fiche')) {
 			doigt = y;
 			return;
 		}
@@ -254,7 +254,7 @@
 
 	{#if en2d}
 		<div class="plan2d" inert={fiche !== null}>
-			<Bureau2006
+			<Scene2006
 				p={p2d}
 				de={premiere.de}
 				a={premiere.a}
