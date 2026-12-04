@@ -14,6 +14,7 @@
 	import type { EreId } from '../types';
 	import type { Monde } from '../monde/scene';
 	import FicheMonde from './FicheMonde.svelte';
+	import Bureau2006 from './Bureau2006.svelte';
 
 	/** Distance de molette pour tout le voyage, en écrans. */
 	const ECRANS = 11;
@@ -40,6 +41,11 @@
 	const ere = $derived(salle >= 0 ? ERES[salle] : null);
 	const souvenirs = $derived(ere ? OEUVRES.filter((o) => o.ere === ere.id) : []);
 	const auBout = $derived(u > DEBUT + 7.55 * PART);
+	/** 2006 → 2009 se vit en deux dimensions, sur l'écran de l'époque ; la 3D commence en 2010. */
+	const p2d = $derived((u - DEBUT) / PART);
+	const en2d = $derived(p2d > -0.07 && p2d < 1);
+	const premiere = ERES[0];
+	const souvenirs2d = OEUVRES.filter((o) => o.ere === premiere.id);
 
 	// L'époque traversée devient l'époque du musée : Frugal la commente, le son change d'ambiance.
 	let derniere: EreId | null = null;
@@ -84,7 +90,9 @@
 			monde.poser(u, vx, vy);
 			const fin = Math.min(1, Math.max(0, (u - 0.93) / 0.06));
 			monde.reveler(fin * (visite.revele ? 1 : 0.55));
-			monde.dessiner(t / 1000);
+			// Le bureau de 2006 couvre tout l'écran : la 3D ne calcule rien derrière.
+			const p = (u - DEBUT) / PART;
+			if (!(p > 0.03 && p < 0.9)) monde.dessiner(t / 1000);
 		}
 		boucle = requestAnimationFrame(dessiner);
 	}
@@ -110,7 +118,7 @@
 	function toucheBouge(e: TouchEvent) {
 		if (doigt === null || fiche) return;
 		const y = e.touches[0].clientY;
-		if ((e.target as HTMLElement | null)?.closest('.recit, .fiche')) {
+		if ((e.target as HTMLElement | null)?.closest('.recit, .fiche, .xp .liste, .xp .taches')) {
 			doigt = y;
 			return;
 		}
@@ -244,6 +252,23 @@
 >
 	<canvas bind:this={toile} aria-hidden="true"></canvas>
 
+	{#if en2d}
+		<div class="plan2d" inert={fiche !== null}>
+			<Bureau2006
+				p={p2d}
+				de={premiere.de}
+				a={premiere.a}
+				nom={premiere.nom}
+				reel={premiere.reel}
+				mot={salle === 0 ? ecrit : soignerTexte(premiere.entree)}
+				souvenirs={souvenirs2d}
+				ouvrir={ouvrir}
+				calme={visite.calme}
+				{etroit}
+			/>
+		</div>
+	{/if}
+
 	<div class="hud" inert={fiche !== null}>
 		{#if salle < 0}
 			<div class="accueil">
@@ -256,7 +281,7 @@
 				<p class="indice"><span aria-hidden="true">↓</span> Faites défiler pour le suivre</p>
 				<a class="vers-histoire" href="/histoire">Lire son histoire</a>
 			</div>
-		{:else if ere && !auBout}
+		{:else if ere && !auBout && salle !== 0}
 			{#key ere.id}
 				<section class="recit e-{ere.id}" aria-live="polite">
 					<p class="annees">{ere.de} → {ere.a}</p>
@@ -286,7 +311,7 @@
 			</div>
 		{/if}
 
-		<nav class="rail" aria-label="Époques">
+		<nav class="rail" class:sur-barre={en2d} aria-label="Époques">
 			{#each ERES as e, i (e.id)}
 				<button
 					class:ici={i === salle}
@@ -344,6 +369,13 @@
 	}
 	.course {
 		pointer-events: none;
+	}
+	.plan2d {
+		position: fixed;
+		inset: 0;
+	}
+	.rail.sur-barre {
+		bottom: calc(2.6rem + env(safe-area-inset-bottom, 0px));
 	}
 	.hud {
 		position: fixed;

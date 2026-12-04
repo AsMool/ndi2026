@@ -30,6 +30,9 @@
 	let expression = $state<ExpressionFrugal>('neutre');
 	let graine = $state<'cachee' | 'haut' | 'bas' | 'rangee'>('cachee');
 	let secousse = $state(false);
+	/** Les fenêtres d'erreur qui s'empilent sur l'écran du terminal, à la manière de 2006. */
+	let erreurs = $state<number[]>([]);
+	let autorise = $state(false);
 	let replique = $state<{ qui: Voix; texte: string; fort?: boolean } | null>(null);
 	let affiche = $state(0);
 	let annonce = $state('');
@@ -70,7 +73,39 @@
 	const calme = $derived(visite.calme);
 	const petit = $derived(largeur < 760);
 	const TOUCHES = 'azertyuiopqsdfghjklmwxcvbn';
-	const PANNE = 'KERNEL PANIC · horloge système : 2046';
+	interface Erreur {
+		titre: string;
+		texte: string;
+		boutons: string[];
+		icone: 'stop' | 'alerte' | 'question';
+	}
+	/** Le terminal n'a jamais vu de message pareil : il empile ses erreurs, puis cède. */
+	const ERREURS: Erreur[] = [
+		{
+			titre: 'Horloge système',
+			texte: 'L’horloge de la base indique 2046. Continuer quand même ?',
+			boutons: ['Oui', 'Non'],
+			icone: 'question'
+		},
+		{
+			titre: 'port2046.exe',
+			texte: 'port2046.exe a rencontré un problème et doit fermer. Nous sommes désolés du désagrément.',
+			boutons: ['Envoyer le rapport', 'Ne pas envoyer'],
+			icone: 'stop'
+		},
+		{
+			titre: 'Mémoire insuffisante',
+			texte: 'Vingt ans ne tiennent pas dans 64 Ko. Fermez quelques années et réessayez.',
+			boutons: ['OK'],
+			icone: 'alerte'
+		},
+		{
+			titre: 'Demande d’accès',
+			texte: 'Un programme inconnu veut emmener Pingu en 2046. Autoriser ?',
+			boutons: ['Autoriser', 'Refuser'],
+			icone: 'question'
+		}
+	];
 	const TEXTE_VOYAGE = 'Le terminal l’avale. Vingt ans passent en quelques secondes.';
 
 	// La rencontre se cale sur la hauteur libre au-dessus du texte : les yeux de l'IA obscure
@@ -251,10 +286,12 @@
 		const envoi = `> ${visite.saisie}`;
 		const recu = typo(`reçu : « ${visite.saisie} »`);
 		annonce = typo(
-			`Message envoyé. Le terminal répond : ${recu}. C’est noté. Puis il plante : kernel panic, horloge système : 2046.`
+			`Message envoyé. Le terminal répond : ${recu}. C’est noté. Puis les fenêtres d’erreur s’empilent : ${ERREURS.map((e) => e.texte).join(' ')} La demande d’accès est acceptée.`
 		);
 		if (calme) {
-			lignesTerminal = [envoi, recu, 'C’est noté.', '', typo(PANNE)];
+			lignesTerminal = [envoi, recu, 'C’est noté.'];
+			erreurs = ERREURS.map((_, i) => i);
+			autorise = true;
 			humeur = 'surpris';
 			peutSuivre = true;
 			await pause(0);
@@ -266,11 +303,17 @@
 			lignesTerminal = [...lignesTerminal, 'C’est noté.'];
 			son.jouer('obscure-note');
 			humeur = 'doute';
-			await delai(1200);
-			lignesTerminal = [...lignesTerminal, '', typo(PANNE)];
-			humeur = 'surpris';
-			son.jouer('glitch');
-			await delai(800);
+			await delai(1100);
+			for (let i = 0; i < ERREURS.length && !annule; i++) {
+				erreurs = [...erreurs, i];
+				son.jouer('erreur');
+				humeur = i < 2 ? 'surpris' : 'inquiet';
+				await delai(i === 0 ? 900 : 650);
+			}
+			// Personne ne clique : la dernière fenêtre accepte toute seule.
+			autorise = true;
+			son.jouer('clic');
+			await delai(700);
 		}
 		if (annule) return;
 
@@ -280,7 +323,6 @@
 			humeur = 'panique';
 			son.jouer('aspire');
 			await animer(1900, (t) => reglerAurore({ aspiration: t, intensite: 0.7 + t * 0.3 }), entre);
-			if (!calme) eclair = 'ambre';
 			await delai(240);
 		}
 		if (annule) return;
@@ -390,12 +432,11 @@
 		presence = 0;
 		graine = 'cachee';
 		if (!calme) {
-			// Le passage lâche : le tunnel revient d'un coup, à l'envers.
+			// Le passage se referme : le tunnel revient, à l'envers, sans à-coups.
 			secousse = true;
 			tunnel?.reprendre();
-			await animer(1100, (t) => reglerTunnel({ avance: 1 - t, chaos: 1, vitesse: 1 }), entre);
-			if (!calme) eclair = 'blanc';
-			await delai(300);
+			await animer(1600, (t) => reglerTunnel({ avance: 1 - t, chaos: 0.25, vitesse: 0.6 }), douce);
+			await delai(200);
 		}
 		if (annule) return;
 		etape = 'retour';
@@ -631,11 +672,26 @@
 									</form>
 								{:else}
 									{#each lignesTerminal as l, i (i)}
-										<p class="ligne" class:panne={l.startsWith('KERNEL')}>{l || ' '}</p>
+										<p class="ligne">{l || ' '}</p>
 									{/each}
 								{/if}
 							</div>
 						</div>
+						{#each erreurs as n (n)}
+							{@const e = ERREURS[n]}
+							<div class="erreur" style="--n: {n}" aria-hidden="true">
+								<p class="e-titre"><span>{e.titre}</span><i class="e-fermer"></i></p>
+								<div class="e-corps">
+									<i class="e-icone {e.icone}"></i>
+									<p>{e.texte}</p>
+								</div>
+								<p class="e-boutons">
+									{#each e.boutons as b, j (b)}
+										<span class:defaut={j === 0} class:presse={autorise && n === ERREURS.length - 1 && j === 0}>{b}</span>
+									{/each}
+								</p>
+							</div>
+						{/each}
 						<i class="chauffe" aria-hidden="true"></i>
 					</div>
 					<div class="socle" aria-hidden="true"></div>
@@ -1062,8 +1118,149 @@
 	.dim {
 		opacity: 0.62;
 	}
-	.panne {
-		animation: clignote 1.2s ease-in-out 2;
+	/* Fenêtres d'erreur, couleurs du thème XP (XP.css, licence MIT) : posées sur l'écran du terminal,
+	   pas sur celui du visiteur. */
+	.erreur {
+		position: absolute;
+		z-index: 1;
+		left: calc(10% + var(--n) * 5%);
+		top: calc(8% + var(--n) * 9%);
+		width: min(78%, 330px);
+		padding: 0 3px 3px;
+		background: #ece9d8;
+		border-top-left-radius: 7px;
+		border-top-right-radius: 7px;
+		box-shadow:
+			inset -1px -1px #00138c,
+			inset 1px 1px #0831d9,
+			inset -2px -2px #001ea0,
+			inset 2px 2px #166aee,
+			inset -3px -3px #003bda,
+			inset 3px 3px #0855dd,
+			4px 6px 14px rgba(0, 0, 0, 0.5);
+		font-family: Tahoma, Verdana, 'DejaVu Sans', sans-serif;
+		font-size: clamp(9px, 1.5vw, 12px);
+		line-height: 1.35;
+		color: #000;
+		text-shadow: none;
+		cursor: default;
+		animation: surgit 0.18s ease-out both;
+	}
+	.erreur p {
+		margin: 0;
+	}
+	.e-titre {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		margin: 0 -3px !important;
+		padding: 3px 4px 3px 7px;
+		font-family: 'Trebuchet MS', 'Fira Sans', Tahoma, sans-serif;
+		font-weight: 700;
+		color: #fff;
+		text-shadow: 1px 1px #0f1089;
+		background: linear-gradient(
+			180deg,
+			#0997ff 0%,
+			#0053ee 8%,
+			#0050ee 40%,
+			#0066ff 88%,
+			#0066ff 93%,
+			#005bff 95%,
+			#003dd7 96%,
+			#003dd7 100%
+		);
+		border-top-left-radius: 7px;
+		border-top-right-radius: 6px;
+	}
+	.e-titre span {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.e-fermer {
+		flex: none;
+		width: 1.6em;
+		height: 1.6em;
+		background: url('/xp/close.svg') center / contain no-repeat;
+	}
+	.e-corps {
+		display: flex;
+		gap: 0.8em;
+		align-items: flex-start;
+		padding: 0.9em 0.8em 0.6em;
+	}
+	.e-icone {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 2.6em;
+		height: 2.6em;
+		border-radius: 50%;
+		font-style: normal;
+		font-weight: 700;
+		font-size: 1.1em;
+		color: #fff;
+		box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.3);
+	}
+	.e-icone.stop {
+		background: radial-gradient(circle at 35% 30%, #ff8a7a, #d81e05 70%);
+	}
+	.e-icone.stop::before {
+		content: '×';
+		font-size: 1.5em;
+		line-height: 1;
+	}
+	.e-icone.question {
+		background: radial-gradient(circle at 35% 30%, #9cc4ff, #1f5fd6 70%);
+	}
+	.e-icone.question::before {
+		content: '?';
+	}
+	.e-icone.alerte {
+		border-radius: 0;
+		clip-path: polygon(50% 0, 100% 100%, 0 100%);
+		background: linear-gradient(#ffe46b, #f2b705);
+		color: #000;
+		box-shadow: none;
+		padding-top: 0.5em;
+	}
+	.e-icone.alerte::before {
+		content: '!';
+	}
+	.e-boutons {
+		display: flex;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 0.5em;
+		padding: 0.2em 0.6em 0.6em;
+	}
+	.e-boutons span {
+		min-width: 6em;
+		padding: 0.25em 0.8em;
+		text-align: center;
+		border: 1px solid #003c74;
+		border-radius: 3px;
+		background: linear-gradient(180deg, #fff 0%, #ecebe5 86%, #d8d0c4 100%);
+	}
+	.e-boutons .defaut {
+		box-shadow:
+			inset -1px 1px #cee7ff,
+			inset 1px 2px #98b8ea,
+			inset -2px 2px #bcd4f6,
+			inset 1px -1px #89ade4,
+			inset 2px -2px #89ade4;
+	}
+	.e-boutons .presse {
+		background: linear-gradient(180deg, #cdcac3 0%, #e3e3db 8%, #e5e5de 94%, #f2f2f1 100%);
+		box-shadow: none;
+	}
+	@keyframes surgit {
+		from {
+			opacity: 0;
+			transform: scale(0.96);
+		}
 	}
 	.invite {
 		display: flex;
@@ -1662,7 +1859,7 @@
 
 	/* Version calme : les mêmes écrans, sans boucle ni mouvement. */
 	.calme .curseur,
-	.calme .panne,
+	.calme .erreur,
 	.calme .culbute,
 	.calme .pingu-2046,
 	.calme .horizon,
@@ -1691,7 +1888,7 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.curseur,
-		.panne,
+		.erreur,
 		.culbute,
 		.pingu-2046,
 		.horizon,

@@ -159,4 +159,6 @@ Une partie du code, des textes et des dessins a été produite avec l’aide d�
 
 Le code est publié sous licence MIT : voir [LICENSE](LICENSE).
 
+Les couleurs des fenêtres de 2006 et les boutons de titre (`static/xp/`) viennent du thème XP de la bibliothèque libre [XP.css](https://github.com/botoxparty/XP.css), sous licence MIT (`static/xp/LICENCE-xp-css.txt`).
+
 Les polices sont sous licence SIL Open Font License 1.1 et servies depuis le site. Leur liste et leurs auteurs sont sur la page `/a-propos#credits`. Pingu est la mascotte de l’association KPS (Kernel Panic Systems, ESIEA Paris), redessinée pour ce site.
