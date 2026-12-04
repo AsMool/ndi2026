@@ -649,6 +649,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 
 	// --- 2046 : la banquise à l'aube, et l'IA obscure, une nuée immense et calme ---
 	let reveler = (_k: number) => {};
+	const centreNuee = new THREE.Vector3();
 	const avant8 = scene.children.length;
 	{
 		const u0 = centre(7);
@@ -657,11 +658,28 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		const pg = chemin(1);
 		glace.position.set(pg.x, -1, zDe(u0) - 50);
 		scene.add(glace);
-		const astre = new THREE.Mesh(garder(new THREE.CircleGeometry(9, 64)), garder(new THREE.MeshBasicMaterial({ color: 0xffb08a, fog: false })));
-		astre.position.set(pg.x + 45, 1, pg.z - 190);
+		// L'aube : une lueur posée sur l'horizon, derrière la nuée, et le soleil qui n'est pas encore levé.
+		const lueur = panneau(
+			garder(texture((c, l) => {
+				const g = c.createLinearGradient(0, 0, 0, l);
+				g.addColorStop(0, 'rgba(255,170,130,0)');
+				g.addColorStop(0.62, 'rgba(255,170,130,0.55)');
+				g.addColorStop(0.8, 'rgba(255,214,170,0.95)');
+				g.addColorStop(1, 'rgba(255,214,170,0)');
+				c.fillStyle = g;
+				c.fillRect(0, 0, l, l);
+			})),
+			520,
+			120,
+			{ fog: false, blending: THREE.AdditiveBlending }
+		);
+		lueur.position.set(pg.x, 10, pg.z - 240);
+		scene.add(lueur);
+		const astre = new THREE.Mesh(garder(new THREE.CircleGeometry(16, 64)), garder(new THREE.MeshBasicMaterial({ color: 0xffc7a0, fog: false })));
+		astre.position.set(pg.x + 75, -9, pg.z - 235);
 		scene.add(astre);
 		// La nuée : des milliers de points. Au moment de la révélation, ils dessinent Frugal.
-		const n = Math.round(9000 * dense);
+		const n = Math.round(14000 * dense);
 		const depart = new Float32Array(n * 3);
 		const arrivee = new Float32Array(n * 3);
 		const ici = new Float32Array(n * 3);
@@ -669,7 +687,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			// Une sphère qui respire.
 			const a = Math.random() * Math.PI * 2;
 			const b = Math.acos(2 * Math.random() - 1);
-			const r = 9 + Math.random() * 1.5;
+			const r = Math.random() < 0.82 ? 13 + Math.random() * 1.2 : 15 + Math.random() * 9;
 			depart[i * 3] = r * Math.sin(b) * Math.cos(a);
 			depart[i * 3 + 1] = r * Math.cos(b);
 			depart[i * 3 + 2] = r * Math.sin(b) * Math.sin(a);
@@ -698,10 +716,12 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		ici.set(depart);
 		const geo = garder(new THREE.BufferGeometry());
 		geo.setAttribute('position', new THREE.BufferAttribute(ici, 3));
-		const mat = garder(new THREE.PointsMaterial({ color: 0xffd2b8, size: 0.09, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+		const mat = garder(new THREE.PointsMaterial({ color: 0xffd2b8, size: 0.14, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
 		const nuee = new THREE.Points(geo, mat);
 		const pn = chemin(1);
-		nuee.position.set(pn.x, 8, pn.z - 42);
+		nuee.position.set(pn.x, 13, pn.z - 40);
+		nuee.scale.setScalar(1.15);
+		centreNuee.copy(nuee.position);
 		scene.add(nuee);
 		let rev = 0;
 		reveler = (k) => (rev = k);
@@ -720,7 +740,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			}
 			geo.attributes.position.needsUpdate = true;
 			mat.color.setHex(k > 0.5 ? 0xf2b25c : 0xffd2b8);
-			mat.size = 0.09 + k * 0.05;
+			mat.size = 0.14 + k * 0.05;
 		});
 	}
 	regrouper(7, avant8);
@@ -799,6 +819,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 	const ici = new THREE.Vector3();
 	const devant = new THREE.Vector3();
 	const vise = new THREE.Vector3();
+	const c2v = new THREE.Vector3();
 	let uCourant = 0;
 	let rx = 0, ry = 0;
 
@@ -817,6 +838,9 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			vise.copy(devant);
 			vise.x += rx * 3;
 			vise.y += -ry * 2 - 0.3;
+			// Au bout, on lève les yeux vers l'IA obscure.
+			const fin = lisse(0.86, 0.97, u);
+			vise.lerp(c2v.copy(centreNuee).setY(centreNuee.y - 4.5), fin);
 			camera.lookAt(vise);
 			// Pingu glisse devant, un peu sur le côté ; Frugal tourne autour de lui.
 			const up = u + 0.019;

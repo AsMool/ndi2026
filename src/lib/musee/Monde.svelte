@@ -302,6 +302,9 @@
 		padding: 0 1.5rem;
 		animation: apparait 1.4s ease both;
 	}
+	.bout h2 {
+		font-size: clamp(2.8rem, 7vw, 5.5rem);
+	}
 	.bout {
 		align-content: end;
 		padding: 0 1.5rem calc(7rem + env(safe-area-inset-bottom, 0px)) !important;
@@ -485,6 +488,9 @@
 		--vif-r: #d9f26a;
 		--rayon-r: 28px;
 		--police-r: 'Instrument Serif', Georgia, serif;
+	}
+	.e-e2022 .souvenirs .an {
+		color: #5d6b0c;
 	}
 	.e-e2027 {
 		--fond-r: #e9e7e0;
