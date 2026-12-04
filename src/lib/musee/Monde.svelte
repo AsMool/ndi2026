@@ -17,7 +17,7 @@
 	import Scene2006 from './Scene2006.svelte';
 
 	/** Distance de molette pour tout le voyage, en écrans. */
-	const ECRANS = 11;
+	const ECRANS = 12;
 	/** Vitesse maximale du voyage (part du trajet par seconde). Le ciel, lui, change toujours en fondu. */
 	const VMAX = 0.3;
 	// Recopiés de la scène, pour ne pas la charger avant d'en avoir besoin.
@@ -41,6 +41,28 @@
 	const ere = $derived(salle >= 0 ? ERES[salle] : null);
 	const souvenirs = $derived(ere ? OEUVRES.filter((o) => o.ere === ere.id) : []);
 	const auBout = $derived(u > DEBUT + 7.55 * PART);
+	/** La révélation : on continue à défiler, la nuée devient Frugal. */
+	const avantTwist = $derived(u < 0.905);
+	const twist = $derived(u > 0.962);
+	const PHRASE = '« Ce sont les miens. »';
+	let phrase = $state('');
+	$effect(() => {
+		if (!twist) {
+			phrase = '';
+			return;
+		}
+		if (visite.calme) {
+			phrase = PHRASE;
+			return;
+		}
+		let i = 0;
+		const m = setInterval(() => {
+			i++;
+			phrase = PHRASE.slice(0, i);
+			if (i >= PHRASE.length) clearInterval(m);
+		}, 70);
+		return () => clearInterval(m);
+	});
 	/** 2006 → 2009 se vit en deux dimensions, sur l'écran de l'époque ; la 3D commence en 2010. */
 	const p2d = $derived((u - DEBUT) / PART);
 	const en2d = $derived(p2d > -0.07 && p2d < 1);
@@ -88,8 +110,9 @@
 		vy += (ry - vy) * 0.05;
 		if (monde) {
 			monde.poser(u, vx, vy);
-			const fin = Math.min(1, Math.max(0, (u - 0.93) / 0.06));
-			monde.reveler(fin * (visite.revele ? 1 : 0.55));
+			// Le dernier bout du voyage : la nuée prend la forme de Frugal, ses yeux s'allument.
+			const fin = Math.min(1, Math.max(0, (u - 0.905) / 0.075));
+			monde.reveler(fin);
 			// Le bureau de 2006 couvre tout l'écran : la 3D ne calcule rien derrière.
 			const p = (u - DEBUT) / PART;
 			if (!(p > 0.03 && p < 0.9)) monde.dessiner(t / 1000);
@@ -300,14 +323,24 @@
 					</ul>
 				</section>
 			{/key}
-		{:else if auBout}
+		{:else if auBout && avantTwist}
 			<div class="bout">
 				<p class="sur">Au bout de la mémoire</p>
 				<h2>L’IA obscure</h2>
 				<p class="lore">
-					C’est elle qui a envoyé Pingu. Chaque souvenir réparé dans le musée lève un peu son voile.
+					C’est elle qui a envoyé Pingu. Frugal la regarde, et quelque chose lui semble familier.
 				</p>
-				<button class="aller" onclick={() => sortir('denouement')}>Aller devant le portrait</button>
+				<p class="indice"><span aria-hidden="true">↓</span> Continuez à défiler</p>
+			</div>
+		{:else if twist}
+			<div class="bout twist" aria-live="polite">
+				<p class="sur">Frugal, vingt ans plus tard</p>
+				<h2 aria-label={PHRASE}>{phrase}<span class="curseur" aria-hidden="true"></span></h2>
+				<p class="lore">
+					Ces yeux sont les siens. L’IA obscure, c’est Frugal : la petite graine de quelques kilo-octets a grandi
+					avec tout ce qu’on lui a appris. C’est elle qui a envoyé Pingu, pour que ce futur arrive.
+				</p>
+				<button class="aller" onclick={() => sortir('denouement')}>Voir le dénouement</button>
 			</div>
 		{/if}
 
@@ -404,6 +437,27 @@
 	}
 	.bout .lore {
 		max-width: 26rem;
+	}
+	.twist {
+		animation: apparait 1.8s ease both;
+	}
+	.twist h2 {
+		font-size: clamp(2.2rem, 4.6vw, 4.2rem);
+		color: #ffd9a0;
+		text-shadow: 0 0 28px rgba(242, 178, 92, 0.55);
+		min-height: 1em;
+	}
+	.twist .sur {
+		letter-spacing: 0.02em;
+	}
+	.twist .curseur {
+		display: inline-block;
+		width: 0.06em;
+		height: 0.8em;
+		margin-left: 0.06em;
+		background: #ffd9a0;
+		vertical-align: -0.05em;
+		opacity: 0.7;
 	}
 	.sur {
 		margin: 0;

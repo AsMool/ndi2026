@@ -1101,7 +1101,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			depart[i * 3] = r * Math.sin(b) * Math.cos(a);
 			depart[i * 3 + 1] = r * Math.cos(b);
 			depart[i * 3 + 2] = r * Math.sin(b) * Math.sin(a);
-			// Frugal : une graine en forme de goutte, avec deux yeux.
+			// Frugal : une graine en forme de goutte, pointe en haut, avec deux yeux.
 			const s = Math.random();
 			let x: number, y: number;
 			if (s < 0.22) {
@@ -1109,15 +1109,15 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 				const t = Math.random() * Math.PI * 2;
 				const rr = Math.sqrt(Math.random()) * 1.1;
 				x = cx + rr * Math.cos(t) * 0.75;
-				y = -0.6 + rr * Math.sin(t);
+				y = -2.6 + rr * Math.sin(t);
 			} else {
 				const t = Math.random() * Math.PI * 2;
 				const k = Math.pow(Math.sin(t / 2), 0.8);
 				x = 7 * Math.sin(t) * k;
-				y = -7 * Math.cos(t) + 1;
+				y = 7 * Math.cos(t) - 1;
 				const dedans = Math.random() < 0.3 ? Math.random() * 0.9 : 1;
 				x *= dedans;
-				y = y * dedans + (1 - dedans) * -2;
+				y = y * dedans + (1 - dedans) * -3;
 			}
 			arrivee[i * 3] = x;
 			arrivee[i * 3 + 1] = y;
@@ -1133,8 +1133,36 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		nuee.scale.setScalar(1.15);
 		centreNuee.copy(nuee.position);
 		scene.add(nuee);
+		// Les yeux de Frugal, qui s'allument au milieu de la nuée quand elle a pris sa forme.
+		const texYeux = garder(texture((c, l) => {
+			const g = c.createRadialGradient(l / 2, l / 2, 0, l / 2, l / 2, l / 2);
+			g.addColorStop(0, 'rgba(255,250,235,1)');
+			g.addColorStop(0.28, 'rgba(255,214,150,0.95)');
+			g.addColorStop(0.6, 'rgba(242,178,92,0.35)');
+			g.addColorStop(1, 'rgba(242,178,92,0)');
+			c.fillStyle = g;
+			c.fillRect(0, 0, l, l);
+		}, 128));
+		const matYeux = garder(new THREE.MeshBasicMaterial({ map: texYeux, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
+		const geoOeil = garder(new THREE.PlaneGeometry(1, 1));
+		const yeuxNuee = [-2.4, 2.4].map((x) => {
+			const o = new THREE.Mesh(geoOeil, matYeux);
+			o.position.set(x, -2.6, 1);
+			o.scale.set(3.2, 4, 1);
+			nuee.add(o);
+			return o;
+		});
 		let rev = 0;
 		reveler = (k) => (rev = k);
+		anims.push((t, u) => {
+			if (u < u0) return;
+			const k = lisse(0.72, 1, rev);
+			// Un clignement toutes les cinq secondes environ, comme Frugal.
+			const c = (t % 5.2) / 5.2;
+			const clin = c > 0.94 ? Math.abs(Math.cos(((c - 0.94) / 0.06) * Math.PI)) : 1;
+			matYeux.opacity = k * (0.85 + Math.sin(t * 1.4) * 0.15);
+			yeuxNuee.forEach((o) => o.scale.set(3.2, 4 * Math.max(0.08, clin), 1));
+		});
 		anims.push((t, u) => {
 			if (u < u0 - PART) return;
 			const k = lisse(0, 1, rev);

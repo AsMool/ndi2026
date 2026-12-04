@@ -114,10 +114,11 @@ vec3 tunnel(vec2 p, float px, float t) {
 	float brume = exp(-prof * 0.27);
 	vec3 c = teinte(sat(av + 0.26 * exp(-rho * 3.5)));
 	vec3 col = c * (0.035 + 0.02 * brume + 0.55 * bande * brume * tour) + vec3(0.010, 0.011, 0.020);
-	col += mix(c, vec3(1.0), 0.18 * hc) * (cerne * 0.9 + halo) * brume;
+	// Les cernes défilent vite : moins d'éclat, pour qu'ils ne battent pas comme un stroboscope.
+	col += mix(c, vec3(1.0), 0.12 * hc) * (cerne * 0.55 + halo * 0.7) * brume;
 	col += c * fin * brume;
 	col += mix(c, vec3(1.0), 0.28 + 0.4 * pouls) * fil * brume;
-	col += mix(c, vec3(1.0), 0.6) * cristal * brume * brume;
+	col += mix(c, vec3(1.0), 0.4) * cristal * brume * brume * 0.7;
 	col += teinte(sat(av + 0.3)) * exp(-r * 7.0) * 0.30;
 
 	// Arrivée : la paroi s'efface sur le vide, une seule ligne d'horizon ambre.

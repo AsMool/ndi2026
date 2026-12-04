@@ -349,7 +349,7 @@
 			6200,
 			(t) => {
 				const a = t * 0.86;
-				reglerTunnel({ avance: a, vitesse: 0.3 + Math.sin(t * Math.PI) * 0.7 });
+				reglerTunnel({ avance: a, vitesse: 0.25 + Math.sin(t * Math.PI) * 0.3 });
 				son.regler('avance', a);
 				annee = Math.round(2026 + t * 20);
 				trajet = t;
@@ -435,7 +435,7 @@
 			// Le passage se referme : le tunnel revient, à l'envers, sans à-coups.
 			secousse = true;
 			tunnel?.reprendre();
-			await animer(1600, (t) => reglerTunnel({ avance: 1 - t, chaos: 0.25, vitesse: 0.6 }), douce);
+			await animer(1600, (t) => reglerTunnel({ avance: 1 - t, chaos: 0.1, vitesse: 0.35 }), douce);
 			await delai(200);
 		}
 		if (annule) return;
@@ -869,7 +869,7 @@
 	}
 	.etape-rencontre.secousse .tunnel {
 		opacity: 1;
-		transition: none;
+		transition: opacity 0.9s ease-in;
 	}
 
 	.commandes {
