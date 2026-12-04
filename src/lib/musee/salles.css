@@ -147,7 +147,7 @@
 	border-radius: 3px;
 }
 .gresille {
-	animation: gresille 0.9s steps(2, jump-none) both;
+	animation: gresille 0.4s ease-in-out both;
 }
 
 @keyframes montre {
@@ -172,34 +172,16 @@
 	}
 }
 @keyframes gresille {
+	/* Un tremblement discret, sans couleur ni découpe : rien ne clignote. */
 	0%,
 	100% {
 		transform: none;
-		filter: none;
-		clip-path: none;
 	}
-	12% {
-		transform: translate(-5px, 1px) skewX(-3deg);
-		filter: hue-rotate(60deg) saturate(2);
-		clip-path: inset(8% 0 52% 0);
+	30% {
+		transform: translateX(-2px);
 	}
-	26% {
-		transform: translate(6px, -1px);
-		clip-path: inset(46% 0 18% 0);
-	}
-	40% {
-		transform: translate(-2px, 0) skewX(4deg);
-		filter: hue-rotate(-40deg) contrast(1.6);
-		clip-path: inset(0 0 70% 0);
-	}
-	58% {
-		transform: translate(3px, 1px);
-		clip-path: inset(62% 0 4% 0);
-	}
-	72% {
-		transform: translate(-1px, 0);
-		filter: none;
-		clip-path: none;
+	60% {
+		transform: translateX(1px);
 	}
 }
 
@@ -1388,18 +1370,6 @@
 	font-size: 1.1rem;
 	line-height: 1.6;
 }
-.skin-e2027.rafraichit {
-	animation: encre 0.55s steps(1) both;
-}
-@keyframes encre {
-	0% {
-		filter: invert(1);
-	}
-	45%,
-	100% {
-		filter: none;
-	}
-}
 .skin-e2027 .entree {
 	padding: 1.2rem 0 1.6rem;
 	border-top: 3px solid #111;
@@ -1750,13 +1720,11 @@
 
 /* Version calme */
 .couloir.calme .gresille,
-.couloir.calme .skin-e2027.rafraichit,
 .couloir.calme .detail.montree {
 	animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
 	.gresille,
-	.skin-e2027.rafraichit,
 	.vient-de-reparer {
 		animation: none;
 	}

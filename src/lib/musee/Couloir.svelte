@@ -44,7 +44,6 @@
 	let salles: HTMLElement[] = $state([]);
 	let question = $state('');
 	let clair = $state(false);
-	let rafraichit = $state(false);
 
 	function reparer(a: Anomalie, el: HTMLElement) {
 		el.classList.add('vient-de-reparer');
@@ -130,11 +129,6 @@
 					// La comète change de nom chaque fois qu'on quitte sa salle : fausse à la première visite,
 					// juste à la deuxième, et ainsi de suite.
 					if (derniere === 'e2014') enquete.bascule = !enquete.bascule;
-					// Le papier électronique se rafraîchit d'un coup quand on entre dans sa salle.
-					if (ere === 'e2027' && !visite.calme) {
-						rafraichit = true;
-						setTimeout(() => (rafraichit = false), 600);
-					}
 				}
 				derniere = ere;
 				visite.ere = ere;
@@ -211,7 +205,6 @@
 			bind:this={salles[i]}
 			class="salle skin-{ere.id}"
 			class:clair={ere.id === 'e2018' && clair}
-			class:rafraichit={ere.id === 'e2027' && rafraichit}
 			class:gresille={enquete.gresille === `salle-${ere.id}`}
 			id="salle-{ere.salle}"
 			data-ere={ere.id}

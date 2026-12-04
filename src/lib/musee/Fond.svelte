@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Le mur du couloir : une toile fixe derrière les salles, qui change de matière avec l'époque.
 	// Sans WebGL, il reste la teinte de l'époque : le texte garde son contraste dans les deux cas.
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { creerScene, type Scene } from '../gl/scene';
 	import { abonner } from '../horloge';
 	import { enquete } from '../enquete.svelte';
@@ -42,12 +42,16 @@
 	});
 
 	$effect(() => {
+		// Seule la version calme recrée la scène. La position et l'aube sont lues sans abonnement :
+		// sinon chaque défilement détruisait le contexte WebGL et le mur clignotait.
 		const calme = visite.calme;
 		scene?.detruire();
 		scene = creerScene(toile, 'fond', { calme });
 		peint = scene !== null;
-		scene?.regler({ ere, defilement: visite.avance, aube: visite.revele ? 1 : 0, repare: 0 });
-		aube = visite.revele ? 1 : 0;
+		untrack(() => {
+			scene?.regler({ ere, defilement: visite.avance, aube: visite.revele ? 1 : 0, repare: 0 });
+			aube = visite.revele ? 1 : 0;
+		});
 		return () => {
 			scene?.detruire();
 			scene = null;

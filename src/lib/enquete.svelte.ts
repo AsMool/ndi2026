@@ -22,6 +22,7 @@ class Enquete {
 	montre = $state<string | null>(null);
 	/** Œuvre qui grésille parce que Pingu vient de s'y poser. */
 	gresille = $state<string | null>(null);
+	private dejaGresille = new Set<string>();
 	/** Question posée à Frugal depuis la page (champ de la salle 5, liens). Le guide l'envoie au panneau. */
 	demande = $state<{ n: number; texte: string } | null>(null);
 	private n = 0;
@@ -100,7 +101,11 @@ class Enquete {
 		if (!a) return false;
 		const touche = a.oeuvre ? a.oeuvre === oeuvre : true;
 		if (!touche) return false;
-		this.gresille = a.oeuvre || `salle-${ere}`;
+		// Une seule fois par souvenir : le grésillement en boucle fatiguait les yeux.
+		const cible = a.oeuvre || `salle-${ere}`;
+		if (this.dejaGresille.has(cible)) return false;
+		this.dejaGresille.add(cible);
+		this.gresille = cible;
 		setTimeout(() => (this.gresille = null), 900);
 		return true;
 	}
