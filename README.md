@@ -6,7 +6,7 @@ Pingu, un pingouin d’une base antarctique, a tapé n’importe quoi dans le pr
 Le musée est un voyage en 3D dans la mémoire de Pingu, en huit lieux : on le suit en faisant défiler ou avec les flèches, chaque époque ouvre ses souvenirs dans la page à lire, et le bouton « Monde 3D » y ramène. La même visite existe en page à lire, ouverte d’office en version calme. L’interface change d’époque avec les œuvres : web brillant de 2006, faux cuir, tout à plat, mode sombre, puis un futur de plus en plus sobre.
 Dans chaque salle, un souvenir s’est abîmé. Le visiteur le repère avec la loupe, Frugal vérifie et répare.
 Les salles 1 à 5 sont des faits réels et sourcés. Les salles 6 à 8 sont une fiction annoncée comme telle.
-Tout se visite au clavier, sans réseau après la première visite, avec une seule dépendance d’exécution (Three.js, chargé à l’entrée du monde 3D).
+Tout se visite au clavier, sans réseau après la première visite, avec une seule dépendance d’exécution dans le navigateur (Three.js, chargé à l’entrée du monde 3D).
 
 ## Lancer
 
@@ -47,7 +47,7 @@ src/
     +page.svelte           le musée : l’ouverture, puis le couloir
     a-propos/              équipe, méthode, accessibilité, sobriété, crédits, usage de l’IA
     pingu/                 l’atelier de Pingu : toutes ses humeurs
-    api/frugal/            point d’entrée du moteur distant de Frugal (provisoire)
+    api/frugal/            point d’entrée du moteur distant de Frugal
     api/obscure/           point d’entrée de la voix de l’IA obscure (provisoire)
     labo/                  bancs d’essai des composants, hors parcours
   lib/
@@ -94,7 +94,7 @@ Chaque défi se joue dans la page du musée. Le tableau détaillé est dans [doc
 ### Frugal AI
 
 - **Ce que demande l’énoncé.** Un assistant intégré à l’application, qui fonctionne en ligne et hors ligne, avec ses mesures (temps de réponse, mémoire, taille).
-- **Où c’est.** Frugal est en bas à droite de chaque salle. Son moteur (`src/lib/frugal/moteur.ts`) est un index plein texte des fiches, écrit à la main, sans bibliothèque. L’index pèse environ 16 Ko et la réponse arrive en moins d’une milliseconde, sans réseau.
+- **Où c’est.** Frugal est en bas à droite de chaque salle. Son moteur (`src/lib/frugal/moteur.ts`) est un index plein texte des fiches, écrit à la main, sans bibliothèque. L’index pèse environ 16 Ko et la réponse arrive en moins d’une milliseconde, sans réseau. En ligne, Frugal peut aussi demander à un modèle de langage par le serveur (voir « Le moteur distant de Frugal ») ; hors ligne ou en cas de souci, ses archives répondent seules.
 - **Vérifier.** Ouvrir `/#salle-5` et écrire dans le champ « Une question sur le musée ? ». Son panneau affiche son poids et le temps de chaque réponse. Le bouton « Mesurer sur cet appareil » de `/a-propos#frugal` refait la mesure. Pour l’essai hors ligne : `npm run build && npm run preview`, visiter une fois, couper le réseau, recharger.
 
 ### Bug dans la matrice
@@ -116,45 +116,33 @@ Chaque défi se joue dans la page du musée. Le tableau détaillé est dans [doc
 - **Où c’est.** La salle de projection est au bout du couloir, après la fin de l’histoire.
 - **Vérifier.** Ouvrir `/#generique`.
 
-## Brancher le moteur d’IA de l’équipe
+## Le moteur distant de Frugal
 
-Frugal fonctionne sans serveur. Pour lui ajouter un moteur distant, un seul fichier est à modifier : `src/routes/api/frugal/+server.ts`. Aujourd’hui il répond `204` (rien) et le navigateur retombe en silence sur ses archives.
+Frugal fonctionne sans serveur. Quand le site tourne avec un serveur (Vercel) et qu’une clé est fournie, `POST /api/frugal` interroge en plus un modèle de langage, côté serveur. Le code est dans `src/lib/server/moteur.ts`, les routes dans `src/routes/api/frugal/` et `src/routes/api/obscure/`.
+
+- **La clé.** Variable d’environnement `ANTHROPIC_API_KEY`, déclarée dans `src/env.ts` et lue seulement par le serveur. Elle n’apparaît jamais dans le code envoyé au navigateur. `FRUGAL_MODELE` permet de changer de modèle (par défaut le plus petit de la gamme, rapide et sobre).
+- **Ce que le modèle reçoit.** Une consigne courte dans la voix de Frugal (tutoiement, deux à quatre phrases), les 25 cartels résumés, la salle où se trouve le visiteur. Il cite les cartels par leur identifiant ; le serveur les transforme en liens et ajoute les sources des fiches.
+- **Ce qui reste local.** Les intentions reconnues (bonjour, qui es-tu, que faire ici, l’IA obscure) et les demandes d’indice gardent leurs réponses écrites : elles portent l’histoire et ne dévoilent rien de la fin.
+- **Garde-fous.** Huit questions par minute et par adresse, 400 caractères par question, réponse coupée à 8 secondes.
+- **Repli.** Sans clé, en cas d’erreur, de refus ou de lenteur, la route répond `204` et le navigateur retombe en silence sur ses archives locales. Hors ligne, il ne demande même pas.
 
 Le contrat :
 
-- **Requête.** `POST /api/frugal`, en JSON : `{ "question": "…", "contexte": { "ere": "e2014", "oeuvre": "philae", "horsLigne": false, "repares": 3 } }`. La question fait 400 caractères au plus. `ere` et `oeuvre` sont facultatifs.
-- **Réponse.** `200`, en JSON : `{ "texte": "…", "sources": [{ "titre": "…", "editeur": "…", "url": "https://…" }], "oeuvres": ["philae"], "expression": "content", "confiance": 0.8 }`. Seul `texte` est obligatoire.
-- **Refus.** Tout autre statut, un JSON sans `texte`, ou une attente de plus de 2,5 secondes : les archives locales répondent, sans message d’erreur.
+- **Requête.** `POST /api/frugal`, en JSON : `{ "question": "…", "contexte": { "ere": "e2014", "oeuvre": "philae", "horsLigne": false, "repares": 3 } }`.
+- **Réponse.** `200`, en JSON : `{ "texte": "…", "sources": [{ "titre": "…", "editeur": "…", "url": "https://…" }], "oeuvres": ["philae"], "expression": "parle", "confiance": 0.9 }`.
+- **Refus.** Tout autre statut, un JSON sans `texte`, ou une attente de plus de 9 secondes : les archives locales répondent, sans message d’erreur.
 
-La clé d’API se lit côté serveur, dans les variables d’environnement. Elle ne doit jamais apparaître dans le code envoyé au navigateur.
-
-```ts
-import { json } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
-import type { RequestHandler } from './$types';
-
-export const prerender = false;
-
-export const POST: RequestHandler = async ({ request }) => {
-	if (!env.CLE_MOTEUR) return new Response(null, { status: 204 });
-	const { question, contexte } = await request.json();
-	const texte = await demanderAuModele(question, contexte, env.CLE_MOTEUR); // votre appel
-	return json({ texte });
-};
-```
-
-En local, la clé va dans un fichier `.env` (ignoré par git) : `CLE_MOTEUR=…`. En ligne, dans les variables d’environnement de l’hébergeur. Le moteur distant demande un déploiement avec serveur : pas `ADAPTER=static`.
+En local, la clé va dans un fichier `.env` (ignoré par git). En ligne, dans les variables d’environnement de l’hébergeur. Le moteur distant demande un déploiement avec serveur : pas `ADAPTER=static`.
 
 Pour essayer :
 
 ```bash
 curl -i -X POST http://localhost:5173/api/frugal \
   -H 'content-type: application/json' \
-  -d '{"question":"Qui es-tu ?","contexte":{"horsLigne":false,"repares":0}}'
+  -d '{"question":"Pourquoi Philae est important ?","contexte":{"horsLigne":false,"repares":0}}'
 ```
 
-`src/routes/api/obscure/+server.ts` suit le même principe pour la voix de l’IA obscure. Aucun composant ne l’appelle encore : ses répliques sont écrites d’avance.
-
+`/api/obscure` donne de la même façon une voix à l’IA obscure. Aucun composant ne l’appelle encore : ses répliques sont écrites d’avance.
 ## Ajouter le film TELEVORA
 
 1. Déposer le film dans `static/video/televora.mp4` (MP4, 1080p au moins).

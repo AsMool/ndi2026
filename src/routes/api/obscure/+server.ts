@@ -1,21 +1,39 @@
 import type { RequestHandler } from './$types';
+import { json } from '@sveltejs/kit';
+import { demanderObscure, moteurBranche, tropDeQuestions } from '../../../lib/server/moteur';
 
 export const prerender = false;
 
 /**
- * Voix de l'IA obscure. Provisoire : rien n'est branché, la réponse est toujours 204 (vide, sans erreur dans la console).
- * Aucun composant n'appelle encore cette adresse : dans l'ouverture et à la fin, l'IA obscure
- * dit des répliques écrites d'avance, et le site doit rester complet si cette adresse ne répond pas.
+ * Voix de l'IA obscure (même moteur que Frugal, voir src/lib/server/moteur.ts).
+ * Aucun composant ne l'appelle pour l'instant : l'ouverture et la fin gardent leurs répliques
+ * écrites d'avance, et le site reste complet si cette adresse ne répond pas.
  *
- * Contrat proposé, calqué sur celui de /api/frugal pour que le navigateur traite les deux pareil :
  *   requête   POST, JSON : { question: string, contexte: { saisie?: string, repares: number } }
- *             saisie : ce que le visiteur a tapé dans le terminal de l'ouverture.
  *   réponse   200, JSON : { texte: string }
- *   refus     tout autre statut : la réplique écrite d'avance est gardée, sans message d'erreur.
- *
- * Pour brancher le moteur de l'équipe : remplacer le corps de POST. La clé d'API se lit ici,
- * côté serveur, dans les variables d'environnement (import { env } from '$env/dynamic/private'),
- * jamais dans le navigateur. La voix à tenir : elle tutoie, parle peu, dit « C'est noté. ».
+ *   refus     204 sans clé ou en cas d'erreur, 429 si trop de questions.
  */
-export const POST: RequestHandler = () =>
-	new Response(null, { status: 204 });
+export const POST: RequestHandler = async ({ request, getClientAddress }) => {
+	if (!moteurBranche()) return new Response(null, { status: 204 });
+	let adresse = 'inconnue';
+	try {
+		adresse = getClientAddress();
+	} catch {
+		/* adaptateur sans adresse */
+	}
+	if (tropDeQuestions(adresse)) return new Response(null, { status: 429 });
+
+	let corps: { question?: unknown; contexte?: Record<string, unknown> } | null = null;
+	try {
+		corps = await request.json();
+	} catch {
+		return new Response(null, { status: 400 });
+	}
+	const question = typeof corps?.question === 'string' ? corps.question : '';
+	if (!question.trim()) return new Response(null, { status: 400 });
+	const saisie = typeof corps?.contexte?.saisie === 'string' ? corps.contexte.saisie : undefined;
+
+	const texte = await demanderObscure(question, saisie);
+	if (!texte) return new Response(null, { status: 204 });
+	return json({ texte }, { headers: { 'cache-control': 'no-store' } });
+};

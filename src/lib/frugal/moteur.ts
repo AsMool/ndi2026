@@ -40,7 +40,8 @@ export interface MoteurFrugal {
 const INDICE = '__indice__';
 
 const ADRESSE = '/api/frugal';
-const DELAI_RESEAU = 2500;
+/** Le modèle distant met une à trois secondes ; au-delà de neuf, les archives répondent. */
+const DELAI_RESEAU = 9000;
 /** Après un échec, on laisse le réseau tranquille un moment au lieu de redemander à chaque question. */
 const REPOS_COURT = 30_000;
 const REPOS_LONG = 300_000;
@@ -296,7 +297,8 @@ async function parReseau(question: string, contexte: Contexte): Promise<Reponse 
 		});
 		if (r.status !== 200) {
 			// 204, 501, 404, 405 : l'adresse n'est pas branchée, inutile d'insister.
-			reposJusqua = Date.now() + (r.status >= 500 && r.status !== 501 ? REPOS_COURT : REPOS_LONG);
+			reposJusqua =
+				Date.now() + ((r.status >= 500 && r.status !== 501) || r.status === 429 ? REPOS_COURT : REPOS_LONG);
 			return null;
 		}
 		const d = (await r.json()) as Record<string, unknown> | null;
@@ -713,7 +715,9 @@ export function creerMoteur(oeuvres: Oeuvre[]): MoteurFrugal {
 			const q = question.trim().slice(0, 400);
 			// Une demande d'indice ne part jamais sur le réseau : c'est la page qui la traite.
 			const reconnue = intention(q, contexte);
-			if (reconnue?.oeuvres[0] === INDICE) return reconnue;
+			// Les intentions reconnues (bonjour, qui es-tu, l'IA obscure…) gardent leurs réponses écrites :
+			// elles portent l'histoire et ne doivent rien dévoiler de la fin.
+			if (reconnue) return reconnue;
 			if (!contexte.horsLigne) {
 				const distante = await parReseau(q, contexte);
 				if (distante) return distante;

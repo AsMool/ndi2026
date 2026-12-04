@@ -1,25 +1,49 @@
 import type { RequestHandler } from './$types';
+import { json } from '@sveltejs/kit';
+import { demanderFrugal, moteurBranche, tropDeQuestions } from '../../../lib/server/moteur';
 
 // Le reste du site est rendu d'avance ; ce point d'entrée répond à la demande.
 export const prerender = false;
 
 /**
- * Moteur distant de Frugal. Provisoire : rien n'est branché, la réponse est toujours 204 (vide, sans erreur dans la console).
- * Le navigateur retombe alors en silence sur ses archives locales (src/lib/frugal/moteur.ts, parReseau).
+ * Moteur distant de Frugal (le modèle et la clé sont lus côté serveur, voir src/lib/server/moteur.ts).
  *
- * Contrat attendu par le navigateur :
+ * Contrat avec le navigateur (src/lib/frugal/moteur.ts, parReseau) :
  *   requête   POST, JSON : { question: string, contexte: { ere?: string, oeuvre?: string, horsLigne: boolean, repares: number } }
- *             question : 400 caractères au plus. ere : 'e2006' à 'e2042'. repares : 0 à 8.
- *   réponse   200, JSON : { texte: string, sources?: { titre, editeur, url }[], oeuvres?: string[],
- *                           expression?: ExpressionFrugal, confiance?: number }
- *             texte est obligatoire et non vide. oeuvres : ids de fiches, affichés en liens vers #id.
- *             Les sources sans url en http(s) sont ignorées. confiance : 0 à 1, 0,8 par défaut.
- *   refus     tout autre statut, un JSON sans texte, ou plus de 2,5 s d'attente : les archives répondent.
- *             Après 204, 501, 404 ou 405 le navigateur ne redemande pas avant cinq minutes ; sinon, trente secondes.
- *
- * Pour brancher le moteur de l'équipe : remplacer le corps de POST par l'appel au modèle.
- * La clé d'API se lit ici, côté serveur, dans les variables d'environnement
- * (import { env } from '$env/dynamic/private'), jamais dans le code envoyé au navigateur.
- * Garder les réponses courtes et dans la voix de Frugal : elle tutoie et cite ses sources.
+ *   réponse   200, JSON : { texte, sources, oeuvres, expression, confiance }
+ *   refus     204 sans clé, en cas d'erreur, de refus ou de lenteur ; 429 si trop de questions.
+ *             Le navigateur retombe alors en silence sur ses archives locales.
  */
-export const POST: RequestHandler = () => new Response(null, { status: 204 });
+export const POST: RequestHandler = async ({ request, getClientAddress }) => {
+	if (!moteurBranche()) return new Response(null, { status: 204 });
+
+	let adresse = 'inconnue';
+	try {
+		adresse = getClientAddress();
+	} catch {
+		/* adaptateur sans adresse */
+	}
+	if (tropDeQuestions(adresse)) return new Response(null, { status: 429 });
+
+	let corps: { question?: unknown; contexte?: Record<string, unknown> } | null = null;
+	try {
+		corps = await request.json();
+	} catch {
+		return new Response(null, { status: 400 });
+	}
+	const question = typeof corps?.question === 'string' ? corps.question : '';
+	if (!question.trim()) return new Response(null, { status: 400 });
+
+	const c = corps?.contexte ?? {};
+	const r = await demanderFrugal(question, {
+		ere: typeof c.ere === 'string' ? c.ere : undefined,
+		oeuvre: typeof c.oeuvre === 'string' ? c.oeuvre : undefined,
+		repares: typeof c.repares === 'number' ? c.repares : undefined
+	});
+	if (!r) return new Response(null, { status: 204 });
+
+	return json(
+		{ ...r, expression: 'parle', confiance: r.oeuvres.length ? 0.9 : 0.7 },
+		{ headers: { 'cache-control': 'no-store' } }
+	);
+};

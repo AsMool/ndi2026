@@ -308,7 +308,7 @@
 				</p>
 				<ul class="faits">
 					<li>
-						<strong>Une seule dépendance d’exécution : Three.js, pour le monde en 3D.</strong> Elle n’est
+						<strong>Dans le navigateur, une seule dépendance d’exécution : Three.js, pour le monde en 3D.</strong> Elle n’est
 						téléchargée qu’au moment d’y entrer. Les objets y sont construits en code (aucun modèle à
 						télécharger), chaque époque n’est dessinée que lorsqu’on s’en approche, et la vitesse du voyage
 						est plafonnée. Ni bibliothèque d’animation, ni bibliothèque de son.
