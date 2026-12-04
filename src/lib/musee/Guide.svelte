@@ -278,6 +278,8 @@
 	let guet = $state<EreId | null>(null);
 
 	function dansSalle(ere: EreId) {
+		// Dans le monde 3D, l'époque affichée est celle où l'on se trouve.
+		if (visite.galerie) return true;
 		const salle = ERES.find((e) => e.id === ere)?.salle;
 		const r = document.getElementById(`salle-${salle}`)?.getBoundingClientRect();
 		return !!r && r.top <= innerHeight * 0.5 && r.bottom > 0;

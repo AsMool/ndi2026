@@ -8,6 +8,7 @@
 	import { OEUVRES } from '../donnees/oeuvres';
 	import { visite } from '../etat.svelte';
 	import { soignerTexte } from '../typo';
+	import { son } from '../son/moteur';
 	import type { Monde } from '../monde/scene';
 
 	/** Hauteur de défilement pour tout le voyage, en écrans. */
@@ -34,6 +35,14 @@
 	const ere = $derived(salle >= 0 ? ERES[salle] : null);
 	const souvenirs = $derived(ere ? OEUVRES.filter((o) => o.ere === ere.id) : []);
 	const auBout = $derived(u > DEBUT + 7.55 * PART);
+
+	// L'époque traversée devient l'époque du musée : Frugal la commente, le son change d'ambiance.
+	$effect(() => {
+		const id = ere?.id;
+		if (!id || visite.ere === id) return;
+		visite.ere = id;
+		if (visite.son) son.ambiance(id);
+	});
 
 	// La phrase de Pingu s'écrit à chaque nouvelle époque.
 	let ecrit = $state('');

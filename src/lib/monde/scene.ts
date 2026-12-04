@@ -855,7 +855,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			soleil.target.position.copy(devant);
 			teinter(u);
 			const e = (u - DEBUT) / PART - 0.5;
-			for (const { g, i } of groupes) g.visible = i < 0 ? u < DEBUT + PART * 0.7 : Math.abs(e - i) < (i === 7 ? 1.6 : 0.95);
+			for (const { g, i } of groupes) g.visible = i < 0 ? u < DEBUT + PART * 0.7 : Math.abs(e - i) < (i === 7 ? 1.6 : i === 3 ? 0.72 : 0.95);
 			for (const a of anims) a(t, u);
 			rendu.render(scene, camera);
 		},
