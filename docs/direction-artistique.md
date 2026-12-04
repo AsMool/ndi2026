@@ -65,3 +65,12 @@ Frugal « parle » par petites notes. L'IA obscure joue le même motif, deux oct
 
 Français direct. Pingu écrit à la première personne, court, un peu pressé. Frugal est précise et curieuse, elle dit « C'est noté. » quand elle apprend quelque chose. L'IA obscure parle peu et dit la même phrase.
 Les faits de 2006 à 2026 sont réels et sourcés. Ceux de 2027 à 2046 sont des souvenirs du futur : ils portent toujours la mention « Souvenir du futur » et s'appuient sur un fait réel d'aujourd'hui, cité avec sa source.
+
+Qui parle à qui : le musée (cartels, boutons, menus) vouvoie le visiteur. Frugal le tutoie, et l'IA obscure aussi : c'est un des trois indices de la fin, avec les yeux et « C'est noté. ».
+La typographie française est appliquée au chargement (`src/lib/typo.ts`) : espaces insécables avant : ; ? ! et dans les nombres, pour qu'un signe ne commence jamais une ligne.
+
+## Contrastes et repos
+
+Chaque salle reprend les couleurs de son époque, mais corrigées pour tenir le niveau AA : les aplats de 2014 sont plus profonds que ceux de l'époque (sarcelle `#0d7c71`, corail `#c9412e`, bleu `#2572b8`) pour que le texte blanc reste lisible.
+Le rafraîchissement du papier électronique (salle 6) est une seule inversion, à l'entrée de la salle, et n'existe pas en version calme.
+La version calme raconte la même histoire en images fixes : pas de boucle, pas de tunnel animé, Pingu posé dans un coin, le mur des époques figé.

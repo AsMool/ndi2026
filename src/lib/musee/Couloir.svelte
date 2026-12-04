@@ -22,6 +22,7 @@
 	import { son } from '../son/moteur';
 	import type { Anomalie, EreId, Oeuvre as TOeuvre } from '../types';
 	import Oeuvre from './Oeuvre.svelte';
+	import Objet from './Objet.svelte';
 	import Denouement from '../final/Denouement.svelte';
 	import Pingu from '../pingu/Pingu.svelte';
 
@@ -244,6 +245,8 @@
 						<p>{ere.entree}</p>
 					</div>
 
+					{#if ere.id === 'e2014'}<Objet ere={ere.id} />{/if}
+
 					{#if ere.id === 'e2018'}
 						<label class="interrupteur">
 							<input type="checkbox" role="switch" bind:checked={clair} />
@@ -270,9 +273,11 @@
 				</header>
 
 				<div class="oeuvres">
+					{#if ere.id === 'e2010'}<Objet ere={ere.id} />{/if}
 					{#each parEre[ere.id] as o, j (o.id)}
 						<Oeuvre oeuvre={o} reel={ere.reel} rang={j} onverifie={(c) => verifier(o, c)} />
 					{/each}
+					{#if ere.id === 'e2006' || ere.id === 'e2034'}<Objet ere={ere.id} />{/if}
 
 					{#if ere.id === 'e2022'}
 						<form class="oeuvre case-question" onsubmit={demander} data-sol>
