@@ -1,0 +1,148 @@
+/* Base commune : couleurs des trois voix, polices, remise à zéro. Les salles ont leurs propres feuilles. */
+
+:root {
+	--nuit: #0b1020;
+	--nuit-2: #121a30;
+	--banquise: #f1eee8;
+	--banquise-2: #d9d5cc;
+	--pingu-bleu: #3352a0;
+	--pingu-violet: #7c4675;
+	--pingu-rouge: #e73333;
+	--ambre: #f2b25c;
+	--ambre-sombre: #b9772a;
+	--encre: #141821;
+
+	--f-guide: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+	--f-main: 'Kalam', 'Comic Neue', cursive;
+	--f-terminal: 'VT323', 'Courier New', monospace;
+	--f-aube: 'Unbounded Variable', 'Unbounded', system-ui, sans-serif;
+
+	--ressort: linear(
+		0,
+		0.009,
+		0.035 2.1%,
+		0.141 4.4%,
+		0.723 12.9%,
+		0.938 16.7%,
+		1.017,
+		1.077,
+		1.121,
+		1.149 24.3%,
+		1.159,
+		1.163,
+		1.161,
+		1.154 29.9%,
+		1.129 32.8%,
+		1.051 39.6%,
+		1.017 43.1%,
+		0.991,
+		0.977 51%,
+		0.974 53.8%,
+		0.975 57.1%,
+		0.997 69.8%,
+		1.003 76.9%,
+		1
+	);
+	--doux: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	background: var(--nuit);
+	color: var(--banquise);
+	scroll-behavior: smooth;
+}
+
+body {
+	margin: 0;
+	font-family: var(--f-guide);
+	font-size: 1.0625rem;
+	line-height: 1.55;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+	overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure,
+blockquote {
+	margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	cursor: pointer;
+}
+
+img,
+svg,
+canvas {
+	display: block;
+	max-width: 100%;
+}
+
+a {
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 3px solid var(--ambre);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+.hors-ecran {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.lien-evitement {
+	position: fixed;
+	top: 0.75rem;
+	left: 0.75rem;
+	z-index: 1000;
+	padding: 0.6rem 1rem;
+	background: var(--banquise);
+	color: var(--encre);
+	border-radius: 6px;
+	font-weight: 700;
+	text-decoration: none;
+	transform: translateY(-200%);
+}
+
+.lien-evitement:focus {
+	transform: none;
+}
+
+html.calme {
+	scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}
