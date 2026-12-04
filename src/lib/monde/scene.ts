@@ -797,6 +797,11 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 	// --- Le ciel et la lumière suivent l'époque ---
 	const c1 = new THREE.Color();
 	const c2 = new THREE.Color();
+	// Le ciel rejoint la couleur voulue en douceur, quelle que soit la vitesse du voyage : jamais de flash.
+	const ciel = new THREE.Color(0x070b18);
+	const amb = new THREE.Color(0xffffff);
+	const sol = new THREE.Color(0xffffff);
+	let lisseCiel = 1;
 	function teinter(u: number) {
 		const e = ereEn(u);
 		const i = Math.floor(e);
@@ -807,13 +812,16 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		// Avant la première époque, la nuit polaire.
 		const nuit = 1 - lisse(DEBUT - 0.04, DEBUT + 0.02, u);
 		c1.lerp(c2.setHex(0x070b18), nuit);
-		(scene.background as THREE.Color).copy(c1);
-		brume.color.copy(c1);
+		ciel.lerp(c1, lisseCiel);
+		(scene.background as THREE.Color).copy(ciel);
+		brume.color.copy(ciel);
 		brume.near = THREE.MathUtils.lerp(a.brume[0], b.brume[0], f);
 		brume.far = THREE.MathUtils.lerp(a.brume[1], b.brume[1], f) * (1 - nuit * 0.4);
-		ambiance.color.setHex(a.ambiance).lerp(c2.setHex(b.ambiance), f);
+		amb.lerp(c1.setHex(a.ambiance).lerp(c2.setHex(b.ambiance), f), lisseCiel);
+		ambiance.color.copy(amb);
 		ambiance.intensity = THREE.MathUtils.lerp(a.force, b.force, f) * (1 - nuit * 0.6);
-		soleil.color.setHex(a.lumiere).lerp(c2.setHex(b.lumiere), f);
+		sol.lerp(c1.setHex(a.lumiere).lerp(c2.setHex(b.lumiere), f), lisseCiel);
+		soleil.color.copy(sol);
 	}
 
 	const ici = new THREE.Vector3();
@@ -821,6 +829,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 	const vise = new THREE.Vector3();
 	const c2v = new THREE.Vector3();
 	let uCourant = 0;
+	let derniere = 0;
 	let rx = 0, ry = 0;
 
 	return {
@@ -830,6 +839,9 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			ry = regardY;
 		},
 		dessiner(t) {
+			// Environ 0,8 seconde pour qu'un changement de ciel soit fait aux deux tiers.
+			lisseCiel = derniere ? 1 - Math.exp(-Math.min(0.1, t - derniere) / 0.8) : 1;
+			derniere = t;
 			const u = uCourant * 0.975;
 			chemin(u, ici);
 			chemin(Math.min(1.02, u + 0.02), devant);

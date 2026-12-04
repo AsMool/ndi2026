@@ -11,10 +11,10 @@
 	import { son } from '../son/moteur';
 	import type { Monde } from '../monde/scene';
 
-	/** Hauteur de défilement pour tout le voyage, en écrans. */
-	const ECRANS = 16;
-	/** Vitesse maximale du voyage (part du trajet par seconde) : le ciel ne change jamais d'un coup. */
-	const VMAX = 0.13;
+	/** Distance de molette pour tout le voyage, en écrans. */
+	const ECRANS = 11;
+	/** Vitesse maximale du voyage (part du trajet par seconde). Le ciel, lui, change toujours en fondu. */
+	const VMAX = 0.3;
 	// Recopiés de la scène, pour ne pas la charger avant d'en avoir besoin.
 	const DEBUT = 0.06;
 	const PART = 0.105;
@@ -30,6 +30,7 @@
 	let rx = 0, ry = 0, vx = 0, vy = 0;
 	let boucle = 0;
 	let avant = 0;
+	let fiche = $state<string | null>(null);
 
 	const salle = $derived(u < DEBUT - 0.005 ? -1 : Math.min(7, Math.floor((u - DEBUT) / PART)));
 	const ere = $derived(salle >= 0 ? ERES[salle] : null);
@@ -79,9 +80,33 @@
 		boucle = requestAnimationFrame(dessiner);
 	}
 
-	function defile() {
-		const max = racine.scrollHeight - racine.clientHeight;
-		cible = max > 0 ? racine.scrollTop / max : 0;
+	// La molette, le doigt et le clavier font avancer une position virtuelle : rien ne défile vraiment,
+	// la page derrière reste immobile.
+	const borner = (v: number) => Math.max(0, Math.min(1, v));
+	function pousser(px: number) {
+		cible = borner(cible + px / (ECRANS * innerHeight));
+	}
+	function molette(e: WheelEvent) {
+		if (visite.menu || visite.panneau || fiche) return;
+		const el = e.target as HTMLElement | null;
+		// Le panneau du récit défile pour lui-même s'il déborde.
+		const recit = el?.closest<HTMLElement>('.recit');
+		if (recit && recit.scrollHeight > recit.clientHeight + 2) return;
+		pousser(e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY);
+	}
+	let doigt: number | null = null;
+	function toucheDebut(e: TouchEvent) {
+		doigt = e.touches[0]?.clientY ?? null;
+	}
+	function toucheBouge(e: TouchEvent) {
+		if (doigt === null || fiche) return;
+		const y = e.touches[0].clientY;
+		if ((e.target as HTMLElement | null)?.closest('.recit, .fiche')) {
+			doigt = y;
+			return;
+		}
+		pousser((doigt - y) * 2.2);
+		doigt = y;
 	}
 	function pointe(e: PointerEvent) {
 		if (e.pointerType === 'touch' || visite.calme) return;
@@ -94,8 +119,7 @@
 	}
 
 	function allerA(v: number) {
-		const max = racine.scrollHeight - racine.clientHeight;
-		racine.scrollTo({ top: v * max, behavior: visite.calme ? 'auto' : 'smooth' });
+		cible = borner(v);
 	}
 	const versSalle = (i: number) => allerA(DEBUT + (i + 0.08) * PART);
 
@@ -116,12 +140,13 @@
 		if (!visite.galerie || visite.menu || visite.panneau || e.ctrlKey || e.metaKey || e.altKey) return;
 		const el = e.target as HTMLElement | null;
 		if (el?.closest('input, textarea, select, [contenteditable]')) return;
-		const pas = e.key === 'ArrowDown' || e.key === 'ArrowUp' ? 180 : innerHeight * 0.8;
+		if (fiche) return;
+		const pas = e.key === 'ArrowDown' || e.key === 'ArrowUp' ? 220 : innerHeight * 0.9;
 		if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && el?.tagName !== 'BUTTON')) {
-			racine.scrollBy({ top: pas, behavior: 'smooth' });
+			pousser(pas);
 			e.preventDefault();
 		} else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp') {
-			racine.scrollBy({ top: -pas, behavior: 'smooth' });
+			pousser(-pas);
 			e.preventDefault();
 		} else if (e.key === 'Home') allerA(0);
 		else if (e.key === 'End') allerA(1);
@@ -134,10 +159,7 @@
 		const i = ERES.findIndex((e) => e.id === visite.ere);
 		if (scrollY > innerHeight * 0.6 && i >= 0) {
 			const v = DEBUT + (i + 0.08) * PART;
-			requestAnimationFrame(() => {
-				racine.scrollTop = v * (racine.scrollHeight - racine.clientHeight);
-				u = cible = v;
-			});
+			u = cible = v;
 		}
 		let fini = false;
 		import('../monde/scene')
@@ -180,14 +202,15 @@
 	class:etroit
 	class:pret
 	bind:this={racine}
-	onscroll={defile}
+	onwheel={molette}
+	ontouchstart={toucheDebut}
+	ontouchmove={toucheBouge}
 	onpointermove={pointe}
 	tabindex="0"
 	role="region"
 	aria-label="Le musée en trois dimensions : faites défiler pour avancer"
 >
 	<canvas bind:this={toile} aria-hidden="true"></canvas>
-	<div class="course" style:height="{ECRANS * 100}vh"></div>
 
 	<div class="hud">
 		{#if salle < 0}
@@ -260,10 +283,8 @@
 		position: fixed;
 		inset: 0;
 		z-index: 20;
-		overflow-y: auto;
-		overflow-x: hidden;
-		overscroll-behavior: contain;
-		scrollbar-width: none;
+		overflow: hidden;
+		touch-action: none;
 		outline: none;
 		color: #f4f1ea;
 		background: #070b18;
