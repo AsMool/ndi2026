@@ -101,9 +101,9 @@
 	const TRAIT = 0.3;
 
 	// Pose : [regard x, regard y, inclinaison, puis par œil : largeur, tronc, haut, bas, dx, dy]
-	function cibler(e: ExpressionFrugal, r: Regard, t: number | null): number[] {
-		let gx = borne(r.x, -1, 1) * 0.42;
-		let gy = borne(r.y, -1, 1) * 0.34;
+	function cibler(e: ExpressionFrugal, r: Regard, t: number | null, portee = 1): number[] {
+		let gx = borne(r.x, -1, 1) * 0.42 * portee;
+		let gy = borne(r.y, -1, 1) * 0.34 * portee;
 		let rot = 0;
 		let g = [1, 1, 1, 1, 0, 0];
 		let d = [1, 1, 1, 1, 0, 0];
@@ -231,6 +231,8 @@
 		calme?: boolean;
 		/** Largeur totale de la paire d'yeux, en unités SVG. Le groupe est centré sur 0,0. */
 		largeur?: number;
+		/** Jusqu'où les pupilles vont dans le visage : 1 par défaut, plus pour un regard appuyé. */
+		portee?: number;
 	}
 
 	let {
@@ -238,7 +240,8 @@
 		regard = { x: 0, y: 0 },
 		couleur = '#1c1410',
 		calme = false,
-		largeur = 40
+		largeur = 40,
+		portee = 1
 	}: Props = $props();
 
 	let racine = $state<SVGGElement>();
@@ -248,14 +251,16 @@
 	// Pose animée par les ressorts. null : pose fixe, calculée depuis les props.
 	let anime = $state<{ p: number[]; clin: number } | null>(null);
 	const dessin = $derived(
-		anime ? dessiner(anime.p, anime.clin) : dessiner(cibler(expression, regard, null), 0)
+		anime ? dessiner(anime.p, anime.clin) : dessiner(cibler(expression, regard, null, portee), 0)
 	);
 
 	// Mode calme : l'ancienne expression s'efface pendant que la nouvelle apparaît.
 	let fantome = $state<ExpressionFrugal | null>(null);
 	let cle = $state(0);
 	let precedente: ExpressionFrugal | null = null;
-	const dessinFantome = $derived(fantome ? dessiner(cibler(fantome, regard, null), 0) : null);
+	const dessinFantome = $derived(
+		fantome ? dessiner(cibler(fantome, regard, null, portee), 0) : null
+	);
 
 	$effect(() => suivreMouvementReduit((r) => (reduit = r)));
 
@@ -274,14 +279,14 @@
 			anime = null;
 			return;
 		}
-		const x = untrack(() => cibler(expression, regard, null));
+		const x = untrack(() => cibler(expression, regard, null, portee));
 		const v = x.map(() => 0);
 		let prochain = -1;
 		let debut = -1;
 		let clinAvant = 0;
 
 		const tic: Tic = (dt, t) => {
-			const bouge = ressort(x, v, cibler(expression, regard, t), dt, 230, 21);
+			const bouge = ressort(x, v, cibler(expression, regard, t, portee), dt, 230, 21);
 			// Clignement double, à intervalles irréguliers (4 à 9 s).
 			if (prochain < 0) prochain = t + 1.5 + Math.random() * 4;
 			let clin = 0;

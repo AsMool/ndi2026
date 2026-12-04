@@ -10,7 +10,7 @@
 	import Compagnon from './Compagnon.svelte';
 	import Couloir from './Couloir.svelte';
 	import Fond from './Fond.svelte';
-	import Galerie from './Galerie.svelte';
+	import Monde from './Monde.svelte';
 	import Guide from './Guide.svelte';
 
 	let ere = $state(0);
@@ -28,7 +28,7 @@
 
 <svelte:window onkeydown={clavier} />
 
-<Fond {ere} />
+{#if !visite.galerie}<Fond {ere} />{/if}
 <Barre />
 <div class="lecture" class:cache={visite.galerie} inert={visite.galerie}>
 	<Rail />
@@ -44,13 +44,13 @@
 	<Compagnon />
 </div>
 {#if visite.galerie}
-	<Galerie onposition={(e) => (ere = e)} />
+	<Monde />
 {:else if visite.phase === 'musee' && !visite.jeu && !visite.scene}
 	<button class="vers-3d" onclick={() => basculerGalerie(true)}>
 		<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
 			<path d="M3 20 9 7h6l6 13M9 7v13M15 7v13M3 20h18" />
 		</svg>
-		Couloir 3D
+		Monde 3D
 	</button>
 {/if}
 <Guide />

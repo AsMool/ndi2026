@@ -1,0 +1,858 @@
+// Le monde en trois dimensions : la mémoire de Pingu, traversée d'un seul travelling.
+// Chaque époque est un lieu différent, pas une salle de plus : des bulles en 2006, des objets
+// en cuir en 2010, un paysage à facettes en 2014, une ville confinée la nuit en 2018, des cases
+// qui s'assemblent en 2022, du papier électronique qui tombe en 2027, une ville sobre tracée
+// en ambre en 2034, et la banquise à l'aube en 2046, où l'IA obscure attend.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
+/** Où commence la première époque, et combien chacune occupe du trajet (de 0 à 1). */
+export const DEBUT = 0.06;
+export const PART = 0.105;
+const LONG = 700;
+
+export interface Monde {
+	/** u : avancement de 0 à 1 ; regard : position de la souris, de -1 à 1. */
+	poser(u: number, regardX: number, regardY: number): void;
+	/** Avance les animations et dessine. */
+	dessiner(t: number): void;
+	taille(l: number, h: number): void;
+	/** De 0 à 1 : l'IA obscure prend la forme de Frugal. */
+	reveler(k: number): void;
+	detruire(): void;
+}
+
+interface Teinte {
+	ciel: number;
+	brume: [number, number];
+	ambiance: number;
+	force: number;
+	lumiere: number;
+	hauteur: number;
+}
+
+// Une teinte par époque. Le ciel change lentement entre deux époques, jamais d'un coup.
+const TEINTES: Teinte[] = [
+	{ ciel: 0x9fdcff, brume: [10, 70], ambiance: 0xdff4ff, force: 1.3, lumiere: 0xffffff, hauteur: 4 },
+	{ ciel: 0x6b4a32, brume: [8, 42], ambiance: 0xffe2c0, force: 0.9, lumiere: 0xffc98a, hauteur: 2.4 },
+	{ ciel: 0xf3e9d8, brume: [12, 75], ambiance: 0xfff4e4, force: 0.8, lumiere: 0xffe0b0, hauteur: 5 },
+	{ ciel: 0x10131c, brume: [6, 60], ambiance: 0x5560a0, force: 0.5, lumiere: 0x8c96ff, hauteur: 2.2 },
+	{ ciel: 0xece6d6, brume: [10, 65], ambiance: 0xffffff, force: 1.0, lumiere: 0xfff6dc, hauteur: 3 },
+	{ ciel: 0xa9a7a0, brume: [8, 60], ambiance: 0xffffff, force: 0.9, lumiere: 0xffffff, hauteur: 2.6 },
+	{ ciel: 0x15110e, brume: [8, 70], ambiance: 0x6b4a2a, force: 0.45, lumiere: 0xf2b25c, hauteur: 6 },
+	{ ciel: 0x1a1c2c, brume: [14, 120], ambiance: 0xffb59a, force: 0.7, lumiere: 0xffc6a0, hauteur: 2 }
+];
+
+const lisse = (a: number, b: number, x: number) => {
+	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+	return t * t * (3 - 2 * t);
+};
+
+/** Position continue d'époque : 0 au centre de 2006, 7 au centre de 2046. */
+export function ereEn(u: number) {
+	return Math.min(7, Math.max(0, (u - DEBUT) / PART - 0.5));
+}
+
+function hauteurEn(u: number) {
+	const e = ereEn(u);
+	const i = Math.floor(e);
+	const j = Math.min(7, i + 1);
+	return THREE.MathUtils.lerp(TEINTES[i].hauteur, TEINTES[j].hauteur, lisse(0.25, 0.75, e - i));
+}
+
+/** Le trajet de la caméra : il serpente, monte et descend selon l'époque. */
+function chemin(u: number, v = new THREE.Vector3()) {
+	const x = Math.sin(u * Math.PI * 4.6) * 5 + Math.sin(u * Math.PI * 11) * 1.2;
+	return v.set(x, hauteurEn(u), -u * LONG);
+}
+const uDeZ = (z: number) => -z / LONG;
+const centre = (i: number) => DEBUT + (i + 0.5) * PART;
+const zDe = (u: number) => -u * LONG;
+
+/** Un point à côté du trajet, à la hauteur du sol (y = 0). */
+function aCote(u: number, dx: number, y: number) {
+	const p = chemin(u);
+	return new THREE.Vector3(p.x + dx, y, p.z);
+}
+
+/** Écrit un texte sur une toile, pour le poser dans l'espace. */
+async function ecriteau(
+	texte: string,
+	police: string,
+	couleur: string,
+	{ largeur = 1024, hauteur = 256, taille = 180, graisse = '400' } = {}
+) {
+	try {
+		await document.fonts.load(`${graisse} ${taille}px ${police}`);
+	} catch {
+		/* police absente : la police de secours suffit */
+	}
+	const toile = document.createElement('canvas');
+	toile.width = largeur;
+	toile.height = hauteur;
+	const c = toile.getContext('2d')!;
+	c.fillStyle = couleur;
+	c.textAlign = 'center';
+	c.textBaseline = 'middle';
+	c.font = `${graisse} ${taille}px ${police}`;
+	c.fillText(texte, largeur / 2, hauteur / 2, largeur - 20);
+	const tex = new THREE.CanvasTexture(toile);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	tex.anisotropy = 4;
+	return tex;
+}
+
+function panneau(tex: THREE.Texture, l: number, h: number, opts: Partial<THREE.MeshBasicMaterialParameters> = {}) {
+	return new THREE.Mesh(
+		new THREE.PlaneGeometry(l, h),
+		new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, ...opts })
+	);
+}
+
+/** Petites toiles peintes en code : cuir, papier, écran. */
+function texture(dessin: (c: CanvasRenderingContext2D, l: number) => void, l = 256) {
+	const toile = document.createElement('canvas');
+	toile.width = toile.height = l;
+	dessin(toile.getContext('2d')!, l);
+	const tex = new THREE.CanvasTexture(toile);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	return tex;
+}
+
+function bruit(c: CanvasRenderingContext2D, l: number, base: string, grain: number) {
+	c.fillStyle = base;
+	c.fillRect(0, 0, l, l);
+	const img = c.getImageData(0, 0, l, l);
+	for (let i = 0; i < img.data.length; i += 4) {
+		const n = (Math.random() - 0.5) * grain;
+		img.data[i] += n;
+		img.data[i + 1] += n;
+		img.data[i + 2] += n;
+	}
+	c.putImageData(img, 0, 0);
+}
+
+export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boolean }): Promise<Monde> {
+	const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'low-power' });
+	rendu.setPixelRatio(Math.min(devicePixelRatio, opts.etroit ? 1.5 : 1.25));
+	rendu.toneMapping = THREE.ACESFilmicToneMapping;
+	rendu.toneMappingExposure = 1.05;
+
+	const scene = new THREE.Scene();
+	const brume = new THREE.Fog(TEINTES[0].ciel, 10, 70);
+	scene.fog = brume;
+	scene.background = new THREE.Color(TEINTES[0].ciel);
+	const pmrem = new THREE.PMREMGenerator(rendu);
+	const salleReflets = new RoomEnvironment();
+	const reflets = pmrem.fromScene(salleReflets, 0.04).texture;
+	salleReflets.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
+	pmrem.dispose();
+	scene.environment = reflets;
+	scene.environmentIntensity = 0.6;
+
+	const camera = new THREE.PerspectiveCamera(opts.etroit ? 70 : 58, 1, 0.1, 400);
+	const ambiance = new THREE.HemisphereLight(0xffffff, 0x334455, 1);
+	scene.add(ambiance);
+	const soleil = new THREE.DirectionalLight(0xffffff, 1.6);
+	soleil.position.set(-20, 30, 10);
+	scene.add(soleil, soleil.target);
+
+	const anims: ((t: number, u: number) => void)[] = [];
+	const aJeter: { dispose(): void }[] = [reflets];
+	const garder = <T extends { dispose(): void }>(x: T) => (aJeter.push(x), x);
+	const dense = opts.etroit ? 0.6 : 1;
+
+	// --- Les grandes années, debout dans l'espace, dans la police de leur époque ---
+	const POLICES = [
+		['Tahoma, Verdana, sans-serif', '#ffffff', '700'],
+		['Lobster', '#f6e7c8', '400'],
+		['Lato', '#14393a', '300'],
+		['Poppins', '#c7ccff', '600'],
+		['"Instrument Serif"', '#1b1b1f', '400'],
+		['"Literata Variable"', '#141414', '400'],
+		['VT323', '#f2b25c', '400'],
+		['"Unbounded Variable"', '#ffe6d8', '200']
+	] as const;
+	const ANNEES = ['2006', '2010', '2014', '2018', '2022', '2027', '2034', '2046'];
+	await Promise.all(
+		ANNEES.map(async (a, i) => {
+			const [police, couleur, graisse] = POLICES[i];
+			const tex = garder(await ecriteau(a, police, couleur, { graisse, taille: 210 }));
+			const m = panneau(tex, 16, 4, { fog: true });
+			const u = DEBUT + i * PART + 0.012;
+			const p = chemin(u);
+			m.position.set(p.x, p.y + 3.2, p.z - 14);
+			scene.add(m);
+		})
+	);
+
+	// Chaque époque vit dans son groupe : on ne dessine que celles qui sont autour de la caméra.
+	const groupes: { g: THREE.Group; i: number }[] = [];
+	function regrouper(i: number, depuis: number) {
+		const g = new THREE.Group();
+		const nouveaux = scene.children.slice(depuis);
+		nouveaux.forEach((o) => g.add(o));
+		scene.add(g);
+		groupes.push({ g, i });
+	}
+
+	// --- Avant 2006 : la nuit polaire, des étoiles et une aurore ---
+	const avant0 = scene.children.length;
+	{
+		const n = Math.round(1500 * dense);
+		const pts = new Float32Array(n * 3);
+		for (let i = 0; i < n; i++) {
+			const p = chemin(Math.random() * DEBUT * 1.4);
+			pts[i * 3] = p.x + (Math.random() - 0.5) * 120;
+			pts[i * 3 + 1] = Math.random() * 50 - 4;
+			pts[i * 3 + 2] = p.z - 20 - Math.random() * 40;
+		}
+		const geo = garder(new THREE.BufferGeometry());
+		geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+		const etoiles = new THREE.Points(geo, garder(new THREE.PointsMaterial({ color: 0xdfe8ff, size: 0.12, fog: false, transparent: true, opacity: 0.9 })));
+		scene.add(etoiles);
+		const voile = garder(new THREE.PlaneGeometry(90, 18, 60, 1));
+		const aurore = new THREE.Mesh(
+			voile,
+			garder(new THREE.MeshBasicMaterial({ color: 0x5cf2b4, alphaMap: garder(texture((c, l) => {
+				const v = c.createLinearGradient(0, 0, 0, l);
+				v.addColorStop(0, '#000'); v.addColorStop(0.55, '#fff'); v.addColorStop(1, '#000');
+				c.fillStyle = v; c.fillRect(0, 0, l, l);
+				const h = c.createLinearGradient(0, 0, l, 0);
+				h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.25, 'rgba(0,0,0,0)'); h.addColorStop(0.75, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)');
+				c.fillStyle = h; c.fillRect(0, 0, l, l);
+			})), transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
+		);
+		aurore.position.set(0, 18, -55);
+		scene.add(aurore);
+		const base = Float32Array.from(voile.attributes.position.array as Float32Array);
+		anims.push((t, u) => {
+			if (u > DEBUT + PART * 0.6) return;
+			const a = voile.attributes.position as THREE.BufferAttribute;
+			for (let i = 0; i < a.count; i++) {
+				const x = base[i * 3];
+				a.setZ(i, Math.sin(x * 0.12 + t * 0.4) * 4);
+				a.setY(i, base[i * 3 + 1] + Math.sin(x * 0.07 + t * 0.25) * 2);
+			}
+			a.needsUpdate = true;
+		});
+	}
+	regrouper(-1, avant0);
+
+	// --- 2006 : des bulles brillantes et un gros bouton bombé ---
+	const avant1 = scene.children.length;
+	{
+		const u0 = centre(0);
+		const verre = garder(
+			new THREE.MeshPhysicalMaterial({ color: 0xbfe9ff, roughness: 0.04, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.55, envMapIntensity: 1.6 })
+		);
+		const boule = garder(new THREE.SphereGeometry(1, 32, 20));
+		const bulles = new THREE.InstancedMesh(boule, verre, Math.round(70 * dense));
+		const depart: { p: THREE.Vector3; r: number; v: number }[] = [];
+		const m = new THREE.Matrix4();
+		for (let k = 0; k < bulles.count; k++) {
+			const u = u0 + (Math.random() - 0.5) * PART * 1.1;
+			const cote = Math.random() < 0.5 ? -1 : 1;
+			const p = aCote(u, cote * (2.5 + Math.random() * 9), Math.random() * 12 - 1);
+			const r = 0.25 + Math.random() ** 2 * 1.6;
+			depart.push({ p, r, v: Math.random() * 6 });
+		}
+		bulles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+		scene.add(bulles);
+		anims.push((t, u) => {
+			if (Math.abs(u - u0) > PART * 1.2) return;
+			for (let k = 0; k < depart.length; k++) {
+				const d = depart[k];
+				m.makeScale(d.r, d.r, d.r).setPosition(d.p.x, d.p.y + Math.sin(t * 0.6 + d.v) * 0.6, d.p.z);
+				bulles.setMatrixAt(k, m);
+			}
+			bulles.instanceMatrix.needsUpdate = true;
+		});
+		const gel = garder(new THREE.MeshPhysicalMaterial({ color: 0x5cb615, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 }));
+		const bouton = new THREE.Mesh(garder(new THREE.CapsuleGeometry(1.1, 4.2, 8, 24)), gel);
+		bouton.rotation.z = Math.PI / 2;
+		const pb = aCote(u0 + 0.02, -6.5, 5.5);
+		bouton.position.copy(pb);
+		scene.add(bouton);
+		const reflet = new THREE.Mesh(
+			garder(new THREE.CapsuleGeometry(0.55, 3.6, 6, 16)),
+			garder(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }))
+		);
+		reflet.rotation.z = Math.PI / 2;
+		reflet.position.set(pb.x, pb.y + 0.5, pb.z + 0.65);
+		reflet.scale.set(1, 1, 0.3);
+		scene.add(reflet);
+		anims.push((t) => {
+			bouton.position.y = pb.y + Math.sin(t * 0.8) * 0.3;
+			reflet.position.y = bouton.position.y + 0.5;
+		});
+		// Un sol miroir bleu ciel, comme les reflets sous les logos de l'époque.
+		const sol = new THREE.Mesh(
+			garder(new THREE.PlaneGeometry(80, PART * LONG * 1.2)),
+			garder(new THREE.MeshStandardMaterial({ color: 0xe8f7ff, roughness: 0.08, metalness: 0.2 }))
+		);
+		sol.rotation.x = -Math.PI / 2;
+		sol.position.set(0, -1.5, zDe(u0));
+		scene.add(sol);
+	}
+	regrouper(0, avant1);
+
+	// --- 2010 : des objets en cuir et en bois, des icônes qui imitent les choses ---
+	const avant2 = scene.children.length;
+	{
+		const u0 = centre(1);
+		const cuir = garder(texture((c, l) => {
+			bruit(c, l, '#6b3f22', 40);
+			c.strokeStyle = 'rgba(255,230,190,0.75)';
+			c.setLineDash([10, 8]);
+			c.lineWidth = 4;
+			c.strokeRect(18, 18, l - 36, l - 36);
+		}));
+		const lin = garder(texture((c, l) => {
+			bruit(c, l, '#d9cdb5', 26);
+			c.strokeStyle = 'rgba(120,95,60,0.18)';
+			for (let i = 0; i < l; i += 3) {
+				c.beginPath(); c.moveTo(i, 0); c.lineTo(i, l); c.stroke();
+				c.beginPath(); c.moveTo(0, i); c.lineTo(l, i); c.stroke();
+			}
+		}));
+		const bois = garder(texture((c, l) => {
+			bruit(c, l, '#8a5a32', 30);
+			c.strokeStyle = 'rgba(60,30,10,0.35)';
+			for (let i = 0; i < 40; i++) {
+				c.beginPath();
+				const y = Math.random() * l;
+				c.moveTo(0, y);
+				c.bezierCurveTo(l / 3, y + 8, (2 * l) / 3, y - 8, l, y + 3);
+				c.stroke();
+			}
+		}));
+		const matCuir = garder(new THREE.MeshStandardMaterial({ map: cuir, roughness: 0.75 }));
+		const matLin = garder(new THREE.MeshStandardMaterial({ map: lin, roughness: 0.95 }));
+		const matBois = garder(new THREE.MeshStandardMaterial({ map: bois, roughness: 0.6 }));
+		const brillant = garder(new THREE.MeshPhysicalMaterial({ color: 0xa8281e, roughness: 0.3, clearcoat: 0.8 }));
+		const icone = garder(new RoundedBoxGeometry(2.4, 2.4, 0.6, 4, 0.45));
+		const mats = [matCuir, matLin, matBois, brillant];
+		const icones: THREE.Mesh[] = [];
+		for (let k = 0; k < Math.round(16 * dense); k++) {
+			const u = u0 + (k / 16 - 0.5) * PART;
+			const ic = new THREE.Mesh(icone, mats[k % 4]);
+			ic.position.copy(aCote(u, (k % 2 ? 1 : -1) * (4 + Math.random() * 5), 1 + Math.random() * 6));
+			ic.rotation.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() * 0.4);
+			scene.add(ic);
+			icones.push(ic);
+		}
+		// Un carnet d'adresses géant, ouvert, posé sur une étagère.
+		const carnet = new THREE.Group();
+		const page = garder(new RoundedBoxGeometry(5, 7, 0.4, 3, 0.15));
+		const g = new THREE.Mesh(page, matCuir);
+		const d = new THREE.Mesh(page, matLin);
+		g.position.x = -2.6; g.rotation.y = 0.25;
+		d.position.x = 2.6; d.rotation.y = -0.25;
+		carnet.add(g, d);
+		const etagere = new THREE.Mesh(garder(new THREE.BoxGeometry(16, 0.5, 4)), matBois);
+		etagere.position.y = -3.9;
+		carnet.add(etagere);
+		carnet.position.copy(aCote(u0 + 0.03, 7, 4));
+		carnet.rotation.y = -0.6;
+		scene.add(carnet);
+		const lampe = new THREE.PointLight(0xffc98a, 40, 30, 1.6);
+		lampe.position.copy(aCote(u0, 0, 6));
+		scene.add(lampe);
+		anims.push((t) => icones.forEach((ic, k) => (ic.rotation.y = Math.sin(t * 0.3 + k) * 0.5)));
+	}
+	regrouper(1, avant2);
+
+	// --- 2014 : un paysage à facettes, des aplats, des ombres longues ---
+	const avant3 = scene.children.length;
+	{
+		const u0 = centre(2);
+		const terrain = garder(new THREE.PlaneGeometry(90, PART * LONG * 1.3, 28, 30));
+		const pos = terrain.attributes.position as THREE.BufferAttribute;
+		const couleurs: number[] = [];
+		const teintes = [new THREE.Color(0x0d7c71), new THREE.Color(0x19a08f), new THREE.Color(0xf3f0e8), new THREE.Color(0xc9412e)];
+		for (let i = 0; i < pos.count; i++) {
+			const x = pos.getX(i);
+			const loin = Math.min(1, Math.abs(x) / 30);
+			pos.setZ(i, (Math.random() * 3 + loin * loin * 14) * (Math.abs(x) < 6 ? 0.2 : 1));
+		}
+		const plat = terrain.toNonIndexed();
+		garder(plat);
+		const p2 = plat.attributes.position as THREE.BufferAttribute;
+		for (let i = 0; i < p2.count; i += 3) {
+			const h = (p2.getZ(i) + p2.getZ(i + 1) + p2.getZ(i + 2)) / 3;
+			const c = h > 9 ? teintes[2] : h > 4 ? teintes[Math.random() < 0.5 ? 0 : 1] : Math.random() < 0.05 ? teintes[3] : teintes[1];
+			for (let k = 0; k < 3; k++) couleurs.push(c.r, c.g, c.b);
+		}
+		plat.setAttribute('color', new THREE.Float32BufferAttribute(couleurs, 3));
+		plat.computeVertexNormals();
+		const sol = new THREE.Mesh(plat, garder(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+		sol.rotation.x = -Math.PI / 2;
+		sol.position.set(chemin(u0).x, -1, zDe(u0));
+		scene.add(sol);
+		// Des icônes plates qui flottent : un cercle, un triangle, un carré, en aplat pur.
+		const formes = [new THREE.CircleGeometry(1.2, 40), new THREE.CircleGeometry(1.3, 3), new THREE.PlaneGeometry(2, 2)].map(garder);
+		const aplats = [0xc9412e, 0xf2b25c, 0xffffff, 0x14393a].map((c) => garder(new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })));
+		const flottants: THREE.Mesh[] = [];
+		for (let k = 0; k < Math.round(14 * dense); k++) {
+			const f = new THREE.Mesh(formes[k % 3], aplats[k % 4]);
+			const u = u0 + (k / 14 - 0.5) * PART;
+			f.position.copy(aCote(u, (k % 2 ? 1 : -1) * (3.5 + Math.random() * 6), 3 + Math.random() * 6));
+			scene.add(f);
+			flottants.push(f);
+		}
+		anims.push((t) => flottants.forEach((f, k) => (f.rotation.y = t * 0.4 + k)));
+	}
+	regrouper(2, avant3);
+
+	// --- 2018 : la ville la nuit, tout le monde chez soi, des fenêtres allumées ---
+	const avant4 = scene.children.length;
+	{
+		const u0 = centre(3);
+		const fenetre = garder(new THREE.PlaneGeometry(0.9, 1.2));
+		const allume = garder(new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true }));
+		const n = Math.round(1400 * dense);
+		const fenetres = new THREE.InstancedMesh(fenetre, allume, n);
+		const m = new THREE.Matrix4();
+		const c = new THREE.Color();
+		const etats: { k: number; v: number; base: THREE.Color }[] = [];
+		for (let k = 0; k < n; k++) {
+			const cote = k % 2 ? 1 : -1;
+			const u = u0 + (Math.random() - 0.5) * PART * 1.1;
+			const p = chemin(u);
+			const etage = Math.floor(Math.random() * 14);
+			const x = p.x + cote * (6 + Math.floor(Math.random() * 3) * 1.6);
+			m.makeRotationY(cote * -Math.PI / 2).setPosition(x, etage * 1.7 - 0.5, Math.round(p.z / 1.4) * 1.4);
+			fenetres.setMatrixAt(k, m);
+			const r = Math.random();
+			const base = new THREE.Color(r < 0.45 ? 0xffc477 : r < 0.6 ? 0x8c96ff : r < 0.7 ? 0x9fe7ff : 0x1a1d27);
+			fenetres.setColorAt(k, base);
+			etats.push({ k, v: Math.random() * 100, base });
+		}
+		scene.add(fenetres);
+		// Les façades, sombres, derrière les fenêtres.
+		const facade = garder(new THREE.MeshStandardMaterial({ color: 0x0c0e15, roughness: 0.9 }));
+		for (const cote of [-1, 1]) {
+			const p = chemin(u0);
+			const mur = new THREE.Mesh(garder(new THREE.BoxGeometry(6, 26, PART * LONG * 0.9)), facade);
+			mur.position.set(p.x + cote * 10.4, 12, p.z);
+			scene.add(mur);
+		}
+		// De temps en temps, quelqu'un éteint ou rallume. Lentement : rien ne clignote.
+		anims.push((t, u) => {
+			if (Math.abs(u - u0) > PART * 1.2) return;
+			for (let i = 0; i < 6; i++) {
+				const e = etats[Math.floor(Math.random() * etats.length)];
+				const allumee = Math.sin(t * 0.15 + e.v) > -0.3;
+				c.copy(allumee ? e.base : new THREE.Color(0x1a1d27));
+				fenetres.setColorAt(e.k, c);
+			}
+			if (fenetres.instanceColor) fenetres.instanceColor.needsUpdate = true;
+		});
+		const lune = new THREE.Mesh(garder(new THREE.CircleGeometry(4, 48)), garder(new THREE.MeshBasicMaterial({ color: 0xdfe4ff, fog: false })));
+		const pl = chemin(u0 + 0.05);
+		lune.position.set(pl.x + 6, 30, pl.z - 40);
+		scene.add(lune);
+	}
+	regrouper(3, avant4);
+
+	// --- 2022 : des cases qui s'assemblent, et au milieu un champ où l'on tape ---
+	const avant5 = scene.children.length;
+	{
+		const u0 = centre(4);
+		const bloc = garder(new RoundedBoxGeometry(1, 1, 1, 2, 0.12));
+		const mat = garder(new THREE.MeshStandardMaterial({ roughness: 0.55 }));
+		const cols = 9, rangs = 7;
+		const n = cols * rangs * 2;
+		const blocs = new THREE.InstancedMesh(bloc, mat, n);
+		const teintes = [0xd9f26a, 0x1b1b1f, 0xf1ede2, 0xffffff, 0xff8f7a].map((c) => new THREE.Color(c));
+		const places: { p: THREE.Vector3; s: THREE.Vector3; v: number; cote: number }[] = [];
+		let k = 0;
+		for (const cote of [-1, 1]) {
+			for (let i = 0; i < cols; i++)
+				for (let j = 0; j < rangs; j++) {
+					const u = u0 - PART * 0.35 + (i / cols) * PART * 0.7;
+					const p = chemin(u);
+					const l = 1 + (((i * 7 + j * 3) % 3) === 0 ? 1 : 0);
+					places.push({ p: new THREE.Vector3(p.x + cote * 6.5, j * 1.9, p.z), s: new THREE.Vector3(0.6, 1.75, 2.2 * l * 0.85), v: Math.random(), cote });
+					blocs.setColorAt(k++, teintes[(i + j * 2 + (cote > 0 ? 1 : 0)) % teintes.length]);
+				}
+		}
+		blocs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+		scene.add(blocs);
+		const m = new THREE.Matrix4();
+		const q = new THREE.Quaternion();
+		const v = new THREE.Vector3();
+		anims.push((_t, u) => {
+			if (Math.abs(u - u0) > PART * 1.3) return;
+			// Les cases arrivent de loin et se rangent quand on approche.
+			const cam = zDe(u);
+			places.forEach((pl, i) => {
+				const d = 1 - Math.max(0, Math.min(1, (cam - pl.p.z - 10) / 30 - pl.v * 0.3));
+				const k2 = 1 - (1 - d) ** 3;
+				v.set(pl.p.x + pl.cote * (1 - k2) * 18, pl.p.y + (1 - k2) * 14 * (pl.v - 0.3), pl.p.z);
+				q.setFromAxisAngle(new THREE.Vector3(1, 0.3, 0).normalize(), (1 - k2) * 3);
+				m.compose(v, q, pl.s);
+				blocs.setMatrixAt(i, m);
+			});
+			blocs.instanceMatrix.needsUpdate = true;
+		});
+		// Le champ de saisie, au milieu du chemin, avec son curseur.
+		const champ = new THREE.Group();
+		const cadre = new THREE.Mesh(garder(new RoundedBoxGeometry(12, 1.6, 0.3, 4, 0.7)), garder(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })));
+		champ.add(cadre);
+		const tex = garder(await ecriteau('Demandez ce que vous voulez…', '"Instrument Serif"', '#5a5a60', { taille: 110, largeur: 1400, hauteur: 200 }));
+		const ecrit = panneau(tex, 10.5, 1.5);
+		ecrit.position.set(-0.4, 0, 0.17);
+		champ.add(ecrit);
+		const curseur = new THREE.Mesh(garder(new THREE.PlaneGeometry(0.06, 0.9)), garder(new THREE.MeshBasicMaterial({ color: 0x1b1b1f })));
+		curseur.position.set(5.2, 0, 0.17);
+		champ.add(curseur);
+		const pc = chemin(u0 + 0.03);
+		champ.position.set(pc.x, pc.y + 2.2, pc.z);
+		scene.add(champ);
+		anims.push((t) => (curseur.visible = Math.sin(t * 3) > 0));
+	}
+	regrouper(4, avant5);
+
+	// --- 2027 : le papier électronique tombe, la couleur s'en va ---
+	const avant6 = scene.children.length;
+	{
+		const u0 = centre(5);
+		const feuille = garder(new THREE.PlaneGeometry(1.4, 1.9));
+		const encre = garder(texture((c, l) => {
+			bruit(c, l, '#efede6', 14);
+			c.fillStyle = '#2a2a2a';
+			for (let y = 34; y < l - 20; y += 16) c.fillRect(24, y, (l - 48) * (0.5 + Math.random() * 0.5), 5);
+		}));
+		const mat = garder(new THREE.MeshStandardMaterial({ map: encre, side: THREE.DoubleSide, roughness: 1 }));
+		const n = Math.round(160 * dense);
+		const feuilles = new THREE.InstancedMesh(feuille, mat, n);
+		const etat = Array.from({ length: n }, () => ({
+			u: u0 + (Math.random() - 0.5) * PART * 1.1,
+			dx: (Math.random() < 0.5 ? -1 : 1) * (1.8 + Math.random() * 8),
+			y: Math.random() * 16,
+			v: 0.4 + Math.random() * 0.8,
+			r: Math.random() * 6
+		}));
+		feuilles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+		scene.add(feuilles);
+		const m = new THREE.Matrix4();
+		const e = new THREE.Euler();
+		const q = new THREE.Quaternion();
+		const un = new THREE.Vector3(1, 1, 1);
+		const v = new THREE.Vector3();
+		anims.push((t, u) => {
+			if (Math.abs(u - u0) > PART * 1.2) return;
+			etat.forEach((f, i) => {
+				const y = 16 - ((f.y + t * f.v) % 17);
+				const p = chemin(f.u);
+				v.set(p.x + f.dx + Math.sin(t * 0.7 + f.r) * 0.8, y, p.z);
+				e.set(Math.sin(t * 0.9 + f.r) * 0.9, t * 0.3 + f.r, Math.cos(t * 0.8 + f.r) * 0.5);
+				m.compose(v, q.setFromEuler(e), un);
+				feuilles.setMatrixAt(i, m);
+			});
+			feuilles.instanceMatrix.needsUpdate = true;
+		});
+		// Une liseuse géante, éteinte, qui garde le dernier texte affiché sans consommer.
+		const liseuse = new THREE.Mesh(garder(new RoundedBoxGeometry(6, 8, 0.4, 3, 0.3)), garder(new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.7 })));
+		const ecranTex = garder(await ecriteau('L’hiver sans réseau', '"Literata Variable"', '#1a1a1a', { taille: 90, largeur: 1024, hauteur: 256 }));
+		const ecran = new THREE.Mesh(garder(new THREE.PlaneGeometry(5.2, 7)), garder(new THREE.MeshStandardMaterial({ color: 0xe7e5de, roughness: 1 })));
+		ecran.position.z = 0.21;
+		const titre = panneau(ecranTex, 5, 1.25);
+		titre.position.set(0, 2, 0.22);
+		liseuse.add(ecran, titre);
+		liseuse.position.copy(aCote(u0 + 0.02, -6, 4.5));
+		liseuse.rotation.y = 0.5;
+		scene.add(liseuse);
+	}
+	regrouper(5, avant6);
+
+	// --- 2034 : la sobriété, une ville tracée en ambre, des éoliennes, un robot jardinier ---
+	const avant7 = scene.children.length;
+	{
+		const u0 = centre(6);
+		const ambre = garder(new THREE.LineBasicMaterial({ color: 0xf2b25c, transparent: true, opacity: 0.85 }));
+		const doux = garder(new THREE.LineBasicMaterial({ color: 0xf2b25c, transparent: true, opacity: 0.25 }));
+		const boite = garder(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)));
+		for (let k = 0; k < Math.round(60 * dense); k++) {
+			const cote = k % 2 ? 1 : -1;
+			const u = u0 + (Math.random() - 0.5) * PART * 1.1;
+			const h = 2 + Math.random() ** 2 * 14;
+			const imm = new THREE.LineSegments(boite, Math.random() < 0.4 ? ambre : doux);
+			imm.scale.set(2 + Math.random() * 3, h, 2 + Math.random() * 3);
+			imm.position.copy(aCote(u, cote * (7 + Math.random() * 18), h / 2 - 1));
+			scene.add(imm);
+		}
+		// Le sol : une grille d'ambre très faible, comme un plan d'architecte.
+		const grille = new THREE.GridHelper(120, 60, 0xf2b25c, 0x3a2a18);
+		(grille.material as THREE.Material).transparent = true;
+		(grille.material as THREE.Material).opacity = 0.35;
+		grille.position.set(chemin(u0).x, -1, zDe(u0));
+		scene.add(grille);
+		aJeter.push(grille.geometry, grille.material as THREE.Material);
+		// Des éoliennes lentes.
+		const pales: THREE.Group[] = [];
+		const mat = garder(new THREE.MeshStandardMaterial({ color: 0x2a221c, roughness: 0.8, emissive: 0x3a2610 }));
+		const mat2 = garder(new THREE.MeshBasicMaterial({ color: 0xf2b25c }));
+		for (let k = 0; k < 5; k++) {
+			const p = aCote(u0 + (k - 2) * 0.02, (k % 2 ? 1 : -1) * (14 + k * 3), 0);
+			const mat3 = new THREE.Mesh(garder(new THREE.CylinderGeometry(0.15, 0.3, 16, 8)), mat);
+			mat3.position.set(p.x, 7, p.z);
+			const rotor = new THREE.Group();
+			for (let b = 0; b < 3; b++) {
+				const pale = new THREE.Mesh(garder(new THREE.BoxGeometry(0.25, 6.5, 0.05)), mat2);
+				pale.position.y = 3.2;
+				const bras = new THREE.Group();
+				bras.rotation.z = (b * Math.PI * 2) / 3;
+				bras.add(pale);
+				rotor.add(bras);
+			}
+			rotor.position.set(p.x, 15, p.z + 0.4);
+			scene.add(mat3, rotor);
+			pales.push(rotor);
+		}
+		// Un petit robot qui arrose un jardin lumineux, au bord du chemin.
+		const robot = new THREE.Group();
+		const corps = new THREE.Mesh(garder(new THREE.CapsuleGeometry(0.5, 0.7, 6, 16)), garder(new THREE.MeshStandardMaterial({ color: 0x3a302a, roughness: 0.5, metalness: 0.4 })));
+		const tete = new THREE.Mesh(garder(new THREE.SphereGeometry(0.42, 24, 16)), corps.material);
+		tete.position.y = 1.05;
+		const oeil = garder(new THREE.SphereGeometry(0.07, 10, 8));
+		for (const x of [-0.15, 0.15]) {
+			const o = new THREE.Mesh(oeil, mat2);
+			o.position.set(x, 1.1, 0.38);
+			robot.add(o);
+		}
+		robot.add(corps, tete);
+		const pr = aCote(u0 + 0.015, 3.2, 0);
+		robot.position.copy(pr);
+		scene.add(robot);
+		const pousse = garder(new THREE.ConeGeometry(0.12, 0.6, 6));
+		const vert = garder(new THREE.MeshBasicMaterial({ color: 0x9fe08a }));
+		for (let k = 0; k < 24; k++) {
+			const p = new THREE.Mesh(pousse, vert);
+			p.position.set(pr.x - 1.5 + (k % 6) * 0.6, -0.7, pr.z - 1 + Math.floor(k / 6) * 0.6);
+			scene.add(p);
+		}
+		const lueur = new THREE.PointLight(0x9fe08a, 6, 8, 2);
+		lueur.position.set(pr.x, 0.5, pr.z);
+		scene.add(lueur);
+		anims.push((t) => {
+			pales.forEach((r, k) => (r.rotation.z = t * (0.5 + k * 0.07)));
+			robot.position.x = pr.x + Math.sin(t * 0.4) * 1.2;
+			robot.rotation.y = Math.cos(t * 0.4) > 0 ? -0.6 : 0.6;
+			tete.rotation.x = Math.sin(t * 1.3) * 0.15;
+		});
+	}
+	regrouper(6, avant7);
+
+	// --- 2046 : la banquise à l'aube, et l'IA obscure, une nuée immense et calme ---
+	let reveler = (_k: number) => {};
+	const avant8 = scene.children.length;
+	{
+		const u0 = centre(7);
+		const glace = new THREE.Mesh(garder(new THREE.CircleGeometry(90, 64)), garder(new THREE.MeshStandardMaterial({ color: 0x3a4258, roughness: 0.3, metalness: 0.2, envMapIntensity: 0.15 })));
+		glace.rotation.x = -Math.PI / 2;
+		const pg = chemin(1);
+		glace.position.set(pg.x, -1, zDe(u0) - 50);
+		scene.add(glace);
+		const astre = new THREE.Mesh(garder(new THREE.CircleGeometry(9, 64)), garder(new THREE.MeshBasicMaterial({ color: 0xffb08a, fog: false })));
+		astre.position.set(pg.x + 45, 1, pg.z - 190);
+		scene.add(astre);
+		// La nuée : des milliers de points. Au moment de la révélation, ils dessinent Frugal.
+		const n = Math.round(9000 * dense);
+		const depart = new Float32Array(n * 3);
+		const arrivee = new Float32Array(n * 3);
+		const ici = new Float32Array(n * 3);
+		for (let i = 0; i < n; i++) {
+			// Une sphère qui respire.
+			const a = Math.random() * Math.PI * 2;
+			const b = Math.acos(2 * Math.random() - 1);
+			const r = 9 + Math.random() * 1.5;
+			depart[i * 3] = r * Math.sin(b) * Math.cos(a);
+			depart[i * 3 + 1] = r * Math.cos(b);
+			depart[i * 3 + 2] = r * Math.sin(b) * Math.sin(a);
+			// Frugal : une graine en forme de goutte, avec deux yeux.
+			const s = Math.random();
+			let x: number, y: number;
+			if (s < 0.22) {
+				const cx = i % 2 ? 2.4 : -2.4;
+				const t = Math.random() * Math.PI * 2;
+				const rr = Math.sqrt(Math.random()) * 1.1;
+				x = cx + rr * Math.cos(t) * 0.75;
+				y = -0.6 + rr * Math.sin(t);
+			} else {
+				const t = Math.random() * Math.PI * 2;
+				const k = Math.pow(Math.sin(t / 2), 0.8);
+				x = 7 * Math.sin(t) * k;
+				y = -7 * Math.cos(t) + 1;
+				const dedans = Math.random() < 0.3 ? Math.random() * 0.9 : 1;
+				x *= dedans;
+				y = y * dedans + (1 - dedans) * -2;
+			}
+			arrivee[i * 3] = x;
+			arrivee[i * 3 + 1] = y;
+			arrivee[i * 3 + 2] = (Math.random() - 0.5) * 1.2;
+		}
+		ici.set(depart);
+		const geo = garder(new THREE.BufferGeometry());
+		geo.setAttribute('position', new THREE.BufferAttribute(ici, 3));
+		const mat = garder(new THREE.PointsMaterial({ color: 0xffd2b8, size: 0.09, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+		const nuee = new THREE.Points(geo, mat);
+		const pn = chemin(1);
+		nuee.position.set(pn.x, 8, pn.z - 42);
+		scene.add(nuee);
+		let rev = 0;
+		reveler = (k) => (rev = k);
+		anims.push((t, u) => {
+			if (u < u0 - PART) return;
+			const k = lisse(0, 1, rev);
+			const souffle = 1 + Math.sin(t * 0.6) * 0.04;
+			for (let i = 0; i < n * 3; i += 3) {
+				const tour = t * 0.05 * (1 - k);
+				const x = depart[i], z = depart[i + 2];
+				const xr = x * Math.cos(tour) - z * Math.sin(tour);
+				const zr = x * Math.sin(tour) + z * Math.cos(tour);
+				ici[i] = THREE.MathUtils.lerp(xr * souffle, arrivee[i], k);
+				ici[i + 1] = THREE.MathUtils.lerp(depart[i + 1] * souffle, arrivee[i + 1], k);
+				ici[i + 2] = THREE.MathUtils.lerp(zr * souffle, arrivee[i + 2], k);
+			}
+			geo.attributes.position.needsUpdate = true;
+			mat.color.setHex(k > 0.5 ? 0xf2b25c : 0xffd2b8);
+			mat.size = 0.09 + k * 0.05;
+		});
+	}
+	regrouper(7, avant8);
+
+	// --- Pingu, qui marche devant, et Frugal, la petite lumière qui le suit ---
+	const pingu = new THREE.Group();
+	{
+		const bleu = garder(new THREE.MeshStandardMaterial({ color: 0x1f2a6b, roughness: 0.5 }));
+		const blanc = garder(new THREE.MeshStandardMaterial({ color: 0xf5f3ee, roughness: 0.6 }));
+		const bec = garder(new THREE.MeshStandardMaterial({ color: 0x8a4fd0, roughness: 0.4 }));
+		const corps = new THREE.Mesh(garder(new THREE.SphereGeometry(0.5, 24, 18)), bleu);
+		corps.scale.set(1, 1.35, 0.9);
+		const ventre = new THREE.Mesh(garder(new THREE.SphereGeometry(0.42, 24, 18)), blanc);
+		ventre.scale.set(0.9, 1.2, 0.6);
+		ventre.position.set(0, -0.08, 0.2);
+		const tete = new THREE.Mesh(garder(new THREE.SphereGeometry(0.36, 24, 18)), bleu);
+		tete.position.y = 0.78;
+		const nez = new THREE.Mesh(garder(new THREE.ConeGeometry(0.09, 0.28, 12)), bec);
+		nez.rotation.x = Math.PI / 2;
+		nez.position.set(0, 0.74, 0.38);
+		const aile = garder(new THREE.SphereGeometry(0.2, 12, 10));
+		const ailes = [-1, 1].map((c) => {
+			const a = new THREE.Mesh(aile, bleu);
+			a.scale.set(0.35, 1.3, 0.7);
+			a.position.set(c * 0.5, 0, 0);
+			return a;
+		});
+		const yeux = [-0.13, 0.13].map((x) => {
+			const o = new THREE.Mesh(garder(new THREE.TorusGeometry(0.06, 0.018, 6, 12, Math.PI)), blanc);
+			o.position.set(x, 0.86, 0.31);
+			return o;
+		});
+		pingu.add(corps, ventre, tete, nez, ...ailes, ...yeux);
+		pingu.scale.setScalar(0.8);
+		scene.add(pingu);
+		anims.push((t) => {
+			ailes[0].rotation.z = 0.2 + Math.sin(t * 6) * 0.15;
+			ailes[1].rotation.z = -0.2 - Math.sin(t * 6) * 0.15;
+		});
+	}
+	const frugal = new THREE.Group();
+	{
+		const graine = new THREE.Mesh(garder(new THREE.SphereGeometry(0.16, 20, 14)), garder(new THREE.MeshBasicMaterial({ color: 0xf2b25c })));
+		graine.scale.set(1, 1.25, 1);
+		const halo = new THREE.Mesh(
+			garder(new THREE.SphereGeometry(0.4, 20, 14)),
+			garder(new THREE.MeshBasicMaterial({ color: 0xf2b25c, transparent: true, opacity: 0.18, depthWrite: false }))
+		);
+		const lumiere = new THREE.PointLight(0xf2b25c, 3, 6, 2);
+		frugal.add(graine, halo, lumiere);
+		scene.add(frugal);
+	}
+
+	// --- Le ciel et la lumière suivent l'époque ---
+	const c1 = new THREE.Color();
+	const c2 = new THREE.Color();
+	function teinter(u: number) {
+		const e = ereEn(u);
+		const i = Math.floor(e);
+		const j = Math.min(7, i + 1);
+		const f = lisse(0.2, 0.8, e - i);
+		const a = TEINTES[i], b = TEINTES[j];
+		c1.setHex(a.ciel).lerp(c2.setHex(b.ciel), f);
+		// Avant la première époque, la nuit polaire.
+		const nuit = 1 - lisse(DEBUT - 0.04, DEBUT + 0.02, u);
+		c1.lerp(c2.setHex(0x070b18), nuit);
+		(scene.background as THREE.Color).copy(c1);
+		brume.color.copy(c1);
+		brume.near = THREE.MathUtils.lerp(a.brume[0], b.brume[0], f);
+		brume.far = THREE.MathUtils.lerp(a.brume[1], b.brume[1], f) * (1 - nuit * 0.4);
+		ambiance.color.setHex(a.ambiance).lerp(c2.setHex(b.ambiance), f);
+		ambiance.intensity = THREE.MathUtils.lerp(a.force, b.force, f) * (1 - nuit * 0.6);
+		soleil.color.setHex(a.lumiere).lerp(c2.setHex(b.lumiere), f);
+	}
+
+	const ici = new THREE.Vector3();
+	const devant = new THREE.Vector3();
+	const vise = new THREE.Vector3();
+	let uCourant = 0;
+	let rx = 0, ry = 0;
+
+	return {
+		poser(u, regardX, regardY) {
+			uCourant = u;
+			rx = regardX;
+			ry = regardY;
+		},
+		dessiner(t) {
+			const u = uCourant * 0.975;
+			chemin(u, ici);
+			chemin(Math.min(1.02, u + 0.02), devant);
+			camera.position.copy(ici);
+			camera.position.y += Math.sin(t * 0.8) * 0.06;
+			vise.copy(devant);
+			vise.x += rx * 3;
+			vise.y += -ry * 2 - 0.3;
+			camera.lookAt(vise);
+			// Pingu glisse devant, un peu sur le côté ; Frugal tourne autour de lui.
+			const up = u + 0.019;
+			const pp = chemin(up);
+			const pa = chemin(Math.min(1.02, up + 0.004));
+			pingu.position.set(pp.x + 1.6, pp.y - 1.9 + Math.abs(Math.sin(t * 3)) * 0.08, pp.z);
+			pingu.lookAt(pa.x + 1.6, pp.y - 1.9, pa.z);
+			pingu.rotateY(Math.PI);
+			pingu.rotation.z = Math.sin(t * 3) * 0.08;
+			frugal.position.set(pingu.position.x + Math.cos(t * 1.2) * 0.9, pingu.position.y + 1.4 + Math.sin(t * 2) * 0.15, pingu.position.z + Math.sin(t * 1.2) * 0.9);
+			soleil.position.set(ici.x - 20, ici.y + 30, ici.z + 10);
+			soleil.target.position.copy(devant);
+			teinter(u);
+			const e = (u - DEBUT) / PART - 0.5;
+			for (const { g, i } of groupes) g.visible = i < 0 ? u < DEBUT + PART * 0.7 : Math.abs(e - i) < (i === 7 ? 1.6 : 0.95);
+			for (const a of anims) a(t, u);
+			rendu.render(scene, camera);
+		},
+		taille(l, h) {
+			rendu.setSize(l, h, false);
+			camera.aspect = l / h;
+			camera.updateProjectionMatrix();
+		},
+		reveler: (k) => reveler(k),
+		detruire() {
+			scene.traverse((o) => {
+				const m = o as THREE.Mesh;
+				m.geometry?.dispose?.();
+				const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+				if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+				else mat?.dispose?.();
+			});
+			aJeter.forEach((x) => x.dispose());
+			rendu.dispose();
+		}
+	};
+}
+
+export { uDeZ };

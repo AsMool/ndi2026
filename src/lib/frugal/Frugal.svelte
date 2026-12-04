@@ -229,6 +229,8 @@
 		parle?: boolean;
 		/** Texte lu par les lecteurs d'écran. */
 		titre?: string;
+		/** Portée du regard, transmise aux yeux (1 par défaut). */
+		portee?: number;
 	}
 
 	let {
@@ -238,7 +240,8 @@
 		taille = 120,
 		calme = false,
 		parle = false,
-		titre = 'Frugal'
+		titre = 'Frugal',
+		portee = 1
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -472,6 +475,7 @@
 				couleur={ENCRE_YEUX}
 				{calme}
 				largeur={LARGEUR_YEUX}
+				{portee}
 			/>
 		</g>
 	</g>

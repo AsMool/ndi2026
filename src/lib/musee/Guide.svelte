@@ -20,6 +20,7 @@
 	import { enquete, type Parole } from '../enquete.svelte';
 	import { visite } from '../etat.svelte';
 	import Frugal from '../frugal/Frugal.svelte';
+	import { suivreMouvementReduit } from '../frugal/Yeux.svelte';
 	import type PanneauFrugal from '../frugal/Panneau.svelte';
 	import type { MoteurFrugal } from '../frugal/moteur';
 	import { abonner } from '../horloge';
@@ -456,6 +457,14 @@
 	let px = 0;
 	let py = 0;
 	let finRegard: (() => void) | null = null;
+	let plaque = $state<HTMLElement>();
+	/** Le pointeur est sur elle : elle le regarde de près, les yeux plus mobiles. */
+	let approche = $state(false);
+	let reduit = $state(false);
+	/** Version calme ou préférence système : ni regard qui suit, ni penchée. */
+	const tranquille = $derived(visite.calme || reduit);
+
+	$effect(() => suivreMouvementReduit((r) => (reduit = r)));
 
 	function lacher() {
 		finRegard?.();
@@ -463,10 +472,13 @@
 	}
 
 	function suivre(dt: number) {
-		const r = portrait?.getBoundingClientRect();
+		const r = (plaque ?? portrait)?.getBoundingClientRect();
 		if (!r) return lacher();
-		const cx = borne((px - (r.left + r.width / 2)) / (innerWidth * 0.55));
-		const cy = borne((py - (r.top + r.height / 2)) / (innerHeight * 0.6));
+		// De loin, la fenêtre entière sert d'échelle ; de près, c'est sa propre taille.
+		const ex = approche ? r.width : innerWidth * 0.55;
+		const ey = approche ? r.height : innerHeight * 0.6;
+		const cx = borne((px - (r.left + r.width / 2)) / ex);
+		const cy = borne((py - (r.top + r.height / 2)) / ey);
 		const k = 1 - Math.exp(-dt * 7);
 		const x = regard.x + (cx - regard.x) * k;
 		const y = regard.y + (cy - regard.y) * k;
@@ -476,20 +488,30 @@
 	}
 
 	function pointeur(e: PointerEvent) {
-		if (visite.calme || visite.phase !== 'musee') return;
+		if (tranquille || visite.phase !== 'musee') return;
 		px = e.clientX;
 		py = e.clientY;
 		finRegard ??= abonner(suivre);
 	}
 
+	/** Le pointeur arrive sur elle ou la quitte : le regard change d'échelle, la boucle repart. */
+	function approcher(e: PointerEvent, dedans: boolean) {
+		approche = dedans;
+		pointeur(e);
+	}
+
 	$effect(() => {
-		if (!visite.calme) return;
+		if (!tranquille) return;
 		untrack(() => {
 			lacher();
 			regard = { x: 0, y: 0 };
-			// Une phrase en cours d'écriture s'affiche d'un coup.
-			if (ecrit) finir();
 		});
+	});
+
+	$effect(() => {
+		if (!visite.calme) return;
+		// Une phrase en cours d'écriture s'affiche d'un coup.
+		untrack(() => ecrit && finir());
 	});
 
 	const expression = $derived<ExpressionFrugal>(
@@ -587,11 +609,15 @@
 			class="geste portrait"
 			bind:this={portrait}
 			onclick={basculerPanneau}
+			onpointerenter={(e) => approcher(e, true)}
+			onpointerleave={(e) => approcher(e, false)}
 			aria-expanded={visite.panneau}
 			aria-label={visite.panneau ? 'Fermer la conversation avec Frugal' : 'Poser une question à Frugal'}
 		>
 			{#if !visite.jeu}<span class="libelle">{visite.panneau ? 'Fermer' : 'Question'}</span>{/if}
-			<span class="plaque">
+			<!-- Une invitation au survol et au focus : le nom du bouton la dit déjà aux lecteurs d'écran. -->
+			{#if !visite.panneau && !bulle}<span class="appel" aria-hidden="true">Parle-moi</span>{/if}
+			<span class="plaque" bind:this={plaque}>
 				<Frugal
 					stade={visite.stade}
 					{expression}
@@ -599,6 +625,7 @@
 					taille={visite.jeu ? 44 : 66}
 					calme={visite.calme}
 					parle={ecrit}
+					portee={approche ? 2.4 : 1.4}
 				/>
 			</span>
 		</button>
@@ -848,6 +875,7 @@
 	}
 
 	.portrait {
+		position: relative;
 		gap: 0.6rem;
 		padding-left: 0.95rem;
 	}
@@ -868,6 +896,71 @@
 		place-items: center;
 		width: calc(var(--haut) - 2px);
 		height: calc(var(--haut) - 2px);
+		transform-origin: 50% 85%;
+		transition: transform 0.5s var(--ressort);
+	}
+
+	/* Au survol, elle se penche vers le visiteur et se redresse un peu : elle écoute. */
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.guide:not(.calme) .portrait:hover .plaque {
+			transform: translateY(-2px) rotate(-5deg) scale(1.07);
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.guide:not(.calme) .portrait:focus-visible .plaque {
+			transform: translateY(-2px) rotate(-5deg) scale(1.07);
+		}
+	}
+
+	/* « Parle-moi » : une petite bulle dont la pointe désigne la goutte. */
+	.appel {
+		position: absolute;
+		right: 0;
+		bottom: calc(100% + 0.875rem);
+		padding: 0.4375rem 0.75rem;
+		background: var(--nuit);
+		border: 1px solid var(--filet);
+		border-radius: 999px;
+		box-shadow: 0 6px 16px rgb(0 0 0 / 0.26);
+		color: var(--banquise);
+		font-size: 0.875rem;
+		font-weight: 600;
+		line-height: 1;
+		white-space: nowrap;
+		/* Invisible, elle ne doit pas élargir la zone de survol. */
+		pointer-events: none;
+		opacity: 0;
+		transform: translateY(0.375rem) scale(0.9);
+		transform-origin: calc(100% - (var(--haut) - 2px) / 2) 100%;
+		transition:
+			opacity 0.18s ease,
+			transform 0.45s var(--ressort);
+	}
+
+	.appel::after {
+		content: '';
+		position: absolute;
+		right: calc((var(--haut) - 2px) / 2 - 0.3rem);
+		bottom: calc(-0.3rem - 1px);
+		width: 0.6rem;
+		height: 0.6rem;
+		background: var(--nuit);
+		border: solid var(--filet);
+		border-width: 0 1px 1px 0;
+		transform: rotate(45deg);
+	}
+
+	@media (hover: hover) {
+		.portrait:hover .appel {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	.portrait:focus-visible .appel {
+		opacity: 1;
+		transform: none;
 	}
 
 	/* Le dessin est plus grand que son logement : au dernier stade son anneau épouse le bout du socle, et la pousse dépasse. */
@@ -961,9 +1054,20 @@
 		animation: none;
 	}
 
+	/* L'invitation apparaît quand même, sans bouger. */
+	.guide.calme .appel {
+		transform: none;
+		transition: opacity 0.15s ease;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.bulle {
 			animation: fondu 0.15s ease both;
+		}
+
+		.appel {
+			transform: none;
+			transition: opacity 0.15s ease;
 		}
 
 		.sources,

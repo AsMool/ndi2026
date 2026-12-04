@@ -308,9 +308,10 @@
 				</p>
 				<ul class="faits">
 					<li>
-						<strong>Aucune dépendance d’exécution.</strong> Ni moteur 3D, ni bibliothèque d’animation, ni
-						bibliothèque de son. Le fichier <code>package.json</code> ne liste que des outils de
-						construction.
+						<strong>Une seule dépendance d’exécution : Three.js, pour le monde en 3D.</strong> Elle n’est
+						téléchargée qu’au moment d’y entrer. Les objets y sont construits en code (aucun modèle à
+						télécharger), chaque époque n’est dessinée que lorsqu’on s’en approche, et la vitesse du voyage
+						est plafonnée. Ni bibliothèque d’animation, ni bibliothèque de son.
 					</li>
 					<li>
 						<strong>Aucune image, aucun son, aucune vidéo à télécharger dans les salles.</strong> Les

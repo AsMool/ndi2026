@@ -16,8 +16,15 @@
 		if (reduit.matches) visite.calme = true;
 		const suit = (e: MediaQueryListEvent) => e.matches && (visite.calme = true);
 		reduit.addEventListener('change', suit);
-		if (visite.introVue || location.hash.length > 1) visite.phase = 'musee';
-		// On arrive dans le couloir 3D. Un lien vers un endroit précis, ou la version calme, ouvre la page à lire.
+		// L'ouverture rejoue à chaque nouvelle visite ; un simple rechargement dans le même onglet la saute.
+		let dejaVue = false;
+		try {
+			dejaVue = sessionStorage.getItem('memoire-vive:ouverture') === '1';
+		} catch {
+			/* stockage interdit : on rejoue */
+		}
+		if ((visite.introVue && dejaVue) || location.hash.length > 1) visite.phase = 'musee';
+		// On arrive dans le monde 3D. Un lien vers un endroit précis, ou la version calme, ouvre la page à lire.
 		if (visite.phase === 'musee' && location.hash.length <= 1 && !visite.calme) visite.galerie = true;
 		pret = true;
 		return () => reduit.removeEventListener('change', suit);
@@ -40,6 +47,11 @@
 		visite.phase = 'musee';
 		visite.introVue = true;
 		visite.sauver();
+		try {
+			sessionStorage.setItem('memoire-vive:ouverture', '1');
+		} catch {
+			/* rien à retenir */
+		}
 		scrollTo(0, 0);
 		visite.galerie = !visite.calme;
 		if (visite.son) son.ambiance(visite.ere);
