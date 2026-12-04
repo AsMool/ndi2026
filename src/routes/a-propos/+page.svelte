@@ -321,7 +321,7 @@
 					</li>
 					<li>
 						<strong>Chargement à la demande.</strong> L’ouverture n’est téléchargée que si elle doit
-						jouer. Le panneau de Frugal, son moteur et ses fiches n’arrivent qu’à la première question.
+						jouer. Le panneau de Frugal, son moteur et ses fiches arrivent à part, une fois la page posée.
 					</li>
 					<li>
 						<strong>Polices auto-hébergées.</strong> Aucun serveur de polices extérieur, et seuls les

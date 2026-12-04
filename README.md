@@ -108,7 +108,7 @@ Chaque défi se joue dans la page du musée. Le tableau détaillé est dans [doc
 
 - **Ce que demande l’énoncé.** Le site ne doit pas utiliser plus de 300 Mo de mémoire pendant la visite. Les techniques employées sont notées.
 - **Où c’est.** Aucune dépendance d’exécution, aucune image ni fichier audio dans les salles, chargement à la demande, shaders plafonnés et mis en pause hors écran, une seule boucle d’animation.
-- **Vérifier.** Ouvrir `/a-propos#sobriete` : les techniques et le tableau de mesures. Les valeurs se remplissent dans `MESURES`, fichier `src/lib/donnees/equipe.ts`.
+- **Vérifier.** Ouvrir `/a-propos#sobriete` : les techniques et le tableau de mesures. Les valeurs relevées (127 Mo au plus haut pour l’onglet, visite complète) et la méthode sont dans `MESURES`, fichier `src/lib/donnees/equipe.ts`.
 
 ### TELEVORA
 

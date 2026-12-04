@@ -25,28 +25,33 @@ export interface Mesure {
 export const MESURES: Mesure[] = [
 	{
 		quoi: 'Mémoire de l’onglet, visite complète',
-		valeur: null,
+		valeur: '127 Mo au plus haut',
 		comment:
-			'Gestionnaire de tâches du navigateur, colonne « Empreinte mémoire », après l’ouverture, les huit salles et la fin. Limite du défi : 300 Mo.'
+			'Mémoire privée du processus de l’onglet (ce que montre la colonne « Empreinte mémoire » du gestionnaire de tâches du navigateur), relevée par script à chaque étape : ouverture, huit salles, jeu, Frugal, révélation, générique. Chromium, fenêtre de 1440 × 900, rendu logiciel. Limite du défi : 300 Mo.'
 	},
 	{
 		quoi: 'Mémoire de l’onglet, version calme',
-		valeur: null,
-		comment: 'Même relevé, version calme activée dans le menu.'
+		valeur: '120 Mo au plus haut',
+		comment: 'Même parcours, même relevé, version calme activée.'
+	},
+	{
+		quoi: 'Processus graphique du navigateur',
+		valeur: '55 Mo au plus haut',
+		comment: 'Même relevé sur le processus qui dessine les fonds animés. Il est partagé entre tous les onglets.'
 	},
 	{
 		quoi: 'Tas JavaScript au plus haut',
-		valeur: null,
-		comment: 'Outils de développement, onglet Mémoire, pendant le jeu avec Pingu.'
+		valeur: '12,4 Mo',
+		comment: 'Mémoire utilisée par les scripts de la page, lue dans les outils du navigateur pendant le même parcours.'
 	},
 	{
 		quoi: 'Poids transféré à l’arrivée',
-		valeur: null,
-		comment: 'Outils de développement, onglet Réseau, cache vidé, site construit et compressé.'
+		valeur: '658 Ko',
+		comment: 'Somme des fichiers reçus au premier chargement, cache vide, site construit : page, styles, scripts, polices de l’ouverture.'
 	},
 	{
 		quoi: 'Poids transféré, visite complète',
-		valeur: null,
-		comment: 'Même relevé, après l’ouverture, les huit salles, Frugal et la fin.'
+		valeur: '1,1 Mo',
+		comment: 'Même somme après les huit salles, Frugal et la fin : s’ajoutent les polices de chaque époque et les morceaux chargés à la demande.'
 	}
 ];
