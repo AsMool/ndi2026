@@ -250,6 +250,203 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		groupes.push({ g, i });
 	}
 
+	// --- Petits objets typiques de chaque époque, posés au bord du chemin ---
+	const geoDetails = {
+		boite: garder(new RoundedBoxGeometry(1, 1, 1, 3, 0.12)),
+		cyl: garder(new THREE.CylinderGeometry(0.5, 0.5, 1, 24)),
+		boule: garder(new THREE.SphereGeometry(0.5, 20, 14)),
+		tore: garder(new THREE.TorusGeometry(0.5, 0.06, 8, 32)),
+		plan: garder(new THREE.PlaneGeometry(1, 1))
+	};
+	const matsDetails = new Map<string, THREE.Material>();
+	const matD = (couleur: number, o: { rugo?: number; metal?: number; lum?: number } = {}) => {
+		const cle = `${couleur}-${o.rugo ?? 0.5}-${o.metal ?? 0}-${o.lum ?? 0}`;
+		let m = matsDetails.get(cle);
+		if (!m) {
+			m = garder(
+				new THREE.MeshStandardMaterial({
+					color: couleur,
+					roughness: o.rugo ?? 0.5,
+					metalness: o.metal ?? 0,
+					emissive: o.lum ? couleur : 0x000000,
+					emissiveIntensity: o.lum ?? 0
+				})
+			);
+			matsDetails.set(cle, m);
+		}
+		return m;
+	};
+	const piece = (g: THREE.Object3D, geo: keyof typeof geoDetails, m: THREE.Material, s: [number, number, number], p: [number, number, number] = [0, 0, 0], r: [number, number, number] = [0, 0, 0]) => {
+		const o = new THREE.Mesh(geoDetails[geo], m);
+		o.scale.set(...s);
+		o.position.set(...p);
+		o.rotation.set(...r);
+		g.add(o);
+		return o;
+	};
+	/** Pose un objet dans l'époque i, à la fraction f de sa traversée, décalé de dx et à dy du sol. */
+	const poserD = (o: THREE.Object3D, i: number, f: number, dx: number, dy: number) => {
+		const c = chemin(DEBUT + (i + f) * PART);
+		o.position.set(c.x + dx, c.y + dy, c.z);
+		scene.add(o);
+		return o;
+	};
+	function details(i: number) {
+		const flotte: { o: THREE.Object3D; y: number; v: number }[] = [];
+		const ajoute = (o: THREE.Object3D, f: number, dx: number, dy: number, v = 1) => {
+			poserD(o, i, f, dx, dy);
+			flotte.push({ o, y: o.position.y, v });
+			o.rotation.y = dx > 0 ? -0.5 : 0.5;
+		};
+		if (i === 1) {
+			// 2010 : le premier téléphone à écran tactile, un appareil photo rétro, une tablette.
+			const tel = new THREE.Group();
+			piece(tel, 'boite', matD(0x111111, { rugo: 0.2 }), [1.3, 2.5, 0.22]);
+			piece(tel, 'boite', matD(0x5aa0e8, { lum: 0.5 }), [1.1, 1.8, 0.05], [0, 0.05, 0.12]);
+			piece(tel, 'cyl', matD(0x333333, { rugo: 0.3 }), [0.22, 0.04, 0.22], [0, -1.05, 0.12], [Math.PI / 2, 0, 0]);
+			ajoute(tel, 0.3, -4.5, 2.6);
+			const photo = new THREE.Group();
+			piece(photo, 'boite', matD(0xe9dcc2, { rugo: 0.7 }), [2, 1.4, 1]);
+			piece(photo, 'boite', matD(0x6b3f22, { rugo: 0.8 }), [2.02, 0.5, 1.02], [0, -0.35, 0]);
+			piece(photo, 'cyl', matD(0x222222, { rugo: 0.3, metal: 0.4 }), [0.9, 0.5, 0.9], [0, 0, 0.6], [Math.PI / 2, 0, 0]);
+			piece(photo, 'cyl', matD(0x6fa8ff, { rugo: 0.05, metal: 0.6 }), [0.6, 0.52, 0.6], [0, 0, 0.62], [Math.PI / 2, 0, 0]);
+			ajoute(photo, 0.62, 5, 2.2);
+			const tab = new THREE.Group();
+			piece(tab, 'boite', matD(0x1a1a1a, { rugo: 0.2 }), [3.2, 2.4, 0.15]);
+			piece(tab, 'boite', matD(0xf2c879, { lum: 0.35 }), [2.8, 2, 0.04], [0, 0, 0.08]);
+			ajoute(tab, 0.85, -5.5, 3.4);
+		} else if (i === 2) {
+			// 2014 : un drone, une montre connectée, une perche à selfie.
+			const drone = new THREE.Group();
+			piece(drone, 'boite', matD(0xffffff, { rugo: 0.4 }), [0.9, 0.3, 0.9]);
+			piece(drone, 'boite', matD(0xd84a2e), [3, 0.12, 0.18], [0, 0, 0], [0, Math.PI / 4, 0]);
+			piece(drone, 'boite', matD(0xd84a2e), [3, 0.12, 0.18], [0, 0, 0], [0, -Math.PI / 4, 0]);
+			const helices: THREE.Mesh[] = [];
+			for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+				helices.push(piece(drone, 'boite', matD(0x14393a), [1.1, 0.03, 0.12], [x * 1.05, 0.15, z * 1.05]));
+			}
+			ajoute(drone, 0.35, 4.5, 4, 2);
+			anims.push((t) => {
+				if (!drone.parent?.visible) return;
+				helices.forEach((h, n) => (h.rotation.y = t * 30 + n));
+			});
+			const montre = new THREE.Group();
+			piece(montre, 'boite', matD(0x14393a, { rugo: 0.3 }), [1.2, 1.4, 0.35]);
+			piece(montre, 'boite', matD(0x0d7c71, { lum: 0.6 }), [0.95, 1.1, 0.05], [0, 0, 0.18]);
+			piece(montre, 'boite', matD(0xf4b393, { rugo: 0.8 }), [0.8, 3.2, 0.12], [0, 0, -0.12]);
+			ajoute(montre, 0.7, -4.5, 2.4);
+		} else if (i === 3) {
+			// 2018 : un casque de réalité virtuelle, une enceinte qui écoute, des écouteurs sans fil.
+			const casque = new THREE.Group();
+			piece(casque, 'boite', matD(0x1c1c22, { rugo: 0.4 }), [2.4, 1.3, 1.1]);
+			piece(casque, 'boite', matD(0x8c96ff, { lum: 0.4 }), [2.2, 1.1, 0.05], [0, 0, 0.56]);
+			piece(casque, 'tore', matD(0x2a2a33), [2.6, 2.2, 2.2], [0, 0, -0.6], [0, 0, 0]).rotation.x = Math.PI / 2;
+			ajoute(casque, 0.4, -4.5, 2.6);
+			const enceinte = new THREE.Group();
+			piece(enceinte, 'cyl', matD(0x2b2b30, { rugo: 0.9 }), [1.2, 2.2, 1.2]);
+			const anneauLum = piece(enceinte, 'cyl', matD(0x4fc3ff, { lum: 1.2 }), [1.22, 0.08, 1.22], [0, 1.1, 0]);
+			ajoute(enceinte, 0.7, 4.5, 1.1, 0);
+			anims.push((t) => {
+				if (!enceinte.parent?.visible) return;
+				(anneauLum.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.7 + Math.sin(t * 2) * 0.5;
+			});
+			for (const dx of [-0.5, 0.5]) {
+				const e = new THREE.Group();
+				piece(e, 'boule', matD(0xffffff, { rugo: 0.2 }), [0.55, 0.55, 0.55]);
+				piece(e, 'cyl', matD(0xffffff, { rugo: 0.2 }), [0.18, 1, 0.18], [0, -0.6, 0]);
+				ajoute(e, 0.9, -4 + dx, 3);
+			}
+		} else if (i === 4) {
+			// 2022 : une bulle de discussion qui écrit, une carte graphique qui chauffe.
+			const bulle = new THREE.Group();
+			piece(bulle, 'boite', matD(0xffffff, { rugo: 0.3 }), [3.6, 1.6, 0.4]);
+			piece(bulle, 'boite', matD(0xffffff, { rugo: 0.3 }), [0.6, 0.6, 0.4], [-1.4, -0.9, 0], [0, 0, Math.PI / 4]);
+			const points = [-0.8, 0, 0.8].map((x) => piece(bulle, 'boule', matD(0x5d6b0c), [0.4, 0.4, 0.4], [x, 0, 0.25]));
+			ajoute(bulle, 0.35, 4.8, 4);
+			anims.push((t) => {
+				if (!bulle.parent?.visible) return;
+				points.forEach((pt, n) => (pt.position.y = Math.max(0, Math.sin(t * 5 - n * 0.9)) * 0.25));
+			});
+			const carte = new THREE.Group();
+			piece(carte, 'boite', matD(0x222222, { rugo: 0.4, metal: 0.5 }), [4, 1.6, 0.4]);
+			for (const x of [-1, 1]) {
+				const v = piece(carte, 'cyl', matD(0x444444, { rugo: 0.5 }), [1.2, 0.1, 1.2], [x, 0, 0.25], [Math.PI / 2, 0, 0]);
+				anims.push((t) => {
+					if (carte.parent?.visible) v.rotation.y = t * 8;
+				});
+			}
+			piece(carte, 'boite', matD(0xd9f26a, { lum: 0.8 }), [4, 0.08, 0.42], [0, 0.82, 0]);
+			ajoute(carte, 0.75, -4.8, 2.4);
+		} else if (i === 5) {
+			// 2027 : une nuée de drones de livraison qui tournent sans fin.
+			const nuee = new THREE.Group();
+			const drones: THREE.Group[] = [];
+			for (let n = 0; n < Math.round(10 * dense); n++) {
+				const d = new THREE.Group();
+				piece(d, 'boite', matD(0xdfe8f0, { rugo: 0.3, metal: 0.3 }), [0.6, 0.2, 0.6]);
+				piece(d, 'boule', matD(0x7cf7ff, { lum: 2 }), [0.15, 0.15, 0.15], [0, -0.15, 0]);
+				nuee.add(d);
+				drones.push(d);
+			}
+			poserD(nuee, i, 0.3, 0, 6);
+			anims.push((t) => {
+				if (!nuee.parent?.visible) return;
+				drones.forEach((d, n) => {
+					const a = t * 0.6 + (n / drones.length) * Math.PI * 2;
+					d.position.set(Math.cos(a) * (7 + (n % 3)), Math.sin(t * 1.3 + n) * 0.6 + (n % 2), Math.sin(a) * 4);
+				});
+			});
+		} else if (i === 6) {
+			// 2034 : des vélos, des panneaux solaires, des caisses de légumes.
+			const fil = matD(0xf2b25c, { lum: 0.6, rugo: 0.6 });
+			for (const [f, dx] of [[0.25, -4.2], [0.6, 4.4]] as const) {
+				const velo = new THREE.Group();
+				piece(velo, 'tore', fil, [1.6, 1.6, 1.6], [-0.9, 0.8, 0]);
+				piece(velo, 'tore', fil, [1.6, 1.6, 1.6], [0.9, 0.8, 0]);
+				piece(velo, 'boite', fil, [1.8, 0.07, 0.07], [0, 1.2, 0], [0, 0, -0.2]);
+				piece(velo, 'boite', fil, [0.07, 0.9, 0.07], [0.3, 1.4, 0], [0, 0, 0.3]);
+				piece(velo, 'boite', fil, [0.5, 0.07, 0.07], [0.9, 1.9, 0]);
+				poserD(velo, i, f, dx, 0).rotation.y = Math.PI / 2 + (dx > 0 ? 0.4 : -0.4);
+			}
+			for (let n = 0; n < 4; n++) {
+				const pan = new THREE.Group();
+				piece(pan, 'boite', matD(0x1b2a4a, { rugo: 0.2, metal: 0.4 }), [2.4, 0.08, 1.5], [0, 1.4, 0], [-0.6, 0, 0]);
+				piece(pan, 'boite', matD(0x6a5a40), [0.08, 1.4, 0.08], [0, 0.7, 0]);
+				poserD(pan, i, 0.4 + n * 0.08, -6.5 - (n % 2), 0);
+			}
+			for (let n = 0; n < 3; n++) {
+				const caisse = new THREE.Group();
+				piece(caisse, 'boite', matD(0x8a5a32, { rugo: 0.9 }), [1.2, 0.6, 0.8], [0, 0.3, 0]);
+				for (let b = 0; b < 3; b++) piece(caisse, 'boule', matD([0xd84a2e, 0x7cb342, 0xf2b25c][b], { rugo: 0.6 }), [0.35, 0.35, 0.35], [-0.35 + b * 0.35, 0.7, 0]);
+				poserD(caisse, i, 0.75 + n * 0.04, 5.5, 0);
+			}
+		} else if (i === 7) {
+			// 2046 : des lanternes qui montent doucement vers l'aube.
+			const lanternes = new THREE.Group();
+			const ls: THREE.Mesh[] = [];
+			for (let n = 0; n < Math.round(18 * dense); n++) {
+				const l = piece(lanternes, 'boule', matD(0xffc48a, { lum: 1.6 }), [0.35, 0.45, 0.35]);
+				l.userData = { x: (Math.random() - 0.5) * 30, z: -Math.random() * 30, v: 0.3 + Math.random() * 0.4, d: Math.random() * 10 };
+				ls.push(l);
+			}
+			poserD(lanternes, i, 0.2, 0, 0);
+			anims.push((t) => {
+				if (!lanternes.parent?.visible) return;
+				ls.forEach((l) => {
+					const d = l.userData as { x: number; z: number; v: number; d: number };
+					l.position.set(d.x + Math.sin(t * 0.3 + d.d) * 0.8, ((t * d.v + d.d) % 14) + 1, d.z);
+				});
+			});
+		}
+		if (flotte.length) {
+			anims.push((t) => {
+				flotte.forEach((f, n) => {
+					if (f.v && f.o.parent?.visible) f.o.position.y = f.y + Math.sin(t * 0.8 + n) * 0.25 * f.v;
+				});
+			});
+		}
+	}
+
 	// --- Avant 2006 : la nuit polaire, des étoiles et une aurore ---
 	const avant0 = scene.children.length;
 	{
@@ -485,6 +682,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		scene.add(lampe);
 		anims.push((t) => icones.forEach((ic, k) => (ic.rotation.y = Math.sin(t * 0.3 + k) * 0.5)));
 	}
+	details(1);
 	regrouper(1, avant2);
 
 	// --- 2014 : un paysage à facettes, des aplats, des ombres longues ---
@@ -527,6 +725,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		}
 		anims.push((t) => flottants.forEach((f, k) => (f.rotation.y = t * 0.4 + k)));
 	}
+	details(2);
 	regrouper(2, avant3);
 
 	// --- 2018 : la ville la nuit, tout le monde chez soi, des fenêtres allumées ---
@@ -578,6 +777,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		lune.position.set(pl.x + 6, 30, pl.z - 40);
 		scene.add(lune);
 	}
+	details(3);
 	regrouper(3, avant4);
 
 	// --- 2022 : des cases qui s'assemblent, et au milieu un champ où l'on tape ---
@@ -689,6 +889,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			colonne.scale.set(1 + (1 - k) * 0.6, 1, 1 + (1 - k) * 0.6);
 		});
 	}
+	details(4);
 	regrouper(4, avant5);
 
 	// --- 2027 : l'éblouissement. Des centres de calcul géants, des écrans partout, trop de lumière ---
@@ -773,6 +974,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			ecranMat.opacity = 1 - panne;
 		});
 	}
+	details(5);
 	regrouper(5, avant6);
 
 
@@ -852,6 +1054,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			tete.rotation.x = Math.sin(t * 1.3) * 0.15;
 		});
 	}
+	details(6);
 	regrouper(6, avant7);
 
 	// --- 2046 : la banquise à l'aube, et l'IA obscure, une nuée immense et calme ---
@@ -950,6 +1153,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			mat.size = 0.14 + k * 0.05;
 		});
 	}
+	details(7);
 	regrouper(7, avant8);
 
 	// --- Pingu, qui marche devant, et Frugal, la petite lumière qui le suit ---
