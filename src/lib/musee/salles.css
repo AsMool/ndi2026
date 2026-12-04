@@ -222,7 +222,7 @@
 .seuil h1 {
 	font-family: var(--f-aube);
 	font-weight: 200;
-	font-size: clamp(3.4rem, 13.5vw, 13rem);
+	font-size: clamp(4rem, 17vw, 13rem);
 	line-height: 0.92;
 	letter-spacing: -0.045em;
 	margin: 0.15em 0 0.35em -0.06em;
@@ -739,7 +739,7 @@
 }
 .skin-e2014 .entree {
 	padding: clamp(4rem, 12vh, 8rem) var(--marge);
-	background: #16a596;
+	background: #0d7c71;
 }
 .skin-e2014 .numero {
 	font-size: 0.82rem;
@@ -783,7 +783,7 @@
 	isolation: isolate;
 }
 .skin-e2014 .rang-0 {
-	background: #e8604c;
+	background: #c9412e;
 }
 .skin-e2014 .rang-1 {
 	background: #2c3e50;
@@ -793,7 +793,7 @@
 	color: #26303a;
 }
 .skin-e2014 .rang-3 {
-	background: #3d8fd6;
+	background: #2572b8;
 }
 .skin-e2014 .rang-1 .cadre {
 	order: 2;
@@ -1214,6 +1214,36 @@
 	font-size: 3.4rem;
 	line-height: 1;
 }
+/* Les deux grandes cases : le dessin devient un panneau qui prend toute la hauteur. */
+@media (min-width: 900px) {
+	.skin-e2022 .oeuvre:nth-child(1),
+	.skin-e2022 .oeuvre:nth-child(5) {
+		flex-direction: row;
+		gap: 2rem;
+	}
+	.skin-e2022 .oeuvre:nth-child(1) .cadre,
+	.skin-e2022 .oeuvre:nth-child(5) .cadre {
+		flex: none;
+		align-self: stretch;
+		width: clamp(200px, 31%, 300px);
+		padding: 2rem 2.4rem;
+		display: grid;
+		align-content: center;
+		justify-items: center;
+		gap: 1.2rem;
+	}
+	.skin-e2022 .oeuvre:nth-child(1) .cadre .annee,
+	.skin-e2022 .oeuvre:nth-child(5) .cadre .annee {
+		position: static;
+		translate: none;
+		font-size: 4.6rem;
+	}
+	.skin-e2022 .oeuvre:nth-child(1) .cartel,
+	.skin-e2022 .oeuvre:nth-child(5) .cartel {
+		flex: 1;
+		min-width: 0;
+	}
+}
 .skin-e2022 .meta .an {
 	display: none;
 }
@@ -1359,12 +1389,7 @@
 	0% {
 		filter: invert(1);
 	}
-	35% {
-		filter: invert(0) contrast(0.5);
-	}
-	60% {
-		filter: invert(1);
-	}
+	45%,
 	100% {
 		filter: none;
 	}

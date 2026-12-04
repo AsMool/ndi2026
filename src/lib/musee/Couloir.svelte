@@ -16,6 +16,7 @@
 	import { ERES } from '../donnees/eres';
 	import { OEUVRES } from '../donnees/oeuvres';
 	import { ANOMALIES, ANOMALIE_PAR_ERE, TOTAL_SOUVENIRS } from '../donnees/anomalies';
+	import { basculerLoupe } from '../commandes';
 	import { enquete } from '../enquete.svelte';
 	import { visite } from '../etat.svelte';
 	import { son } from '../son/moteur';
@@ -42,6 +43,7 @@
 	let salles: HTMLElement[] = $state([]);
 	let question = $state('');
 	let clair = $state(false);
+	let rafraichit = $state(false);
 
 	function reparer(a: Anomalie, el: HTMLElement) {
 		el.classList.add('vient-de-reparer');
@@ -121,10 +123,16 @@
 			const ere = ERES[index].id;
 			if (ere !== derniere) {
 				if (derniere !== null) {
-					son.jouer('porte');
+					// L'ambiance d'abord : la porte sonne la note de la salle où l'on entre.
 					son.ambiance(ere);
+					son.jouer('porte');
 					// La comète change de nom chaque fois qu'on revient dans sa salle.
 					if (ere === 'e2014') enquete.bascule = !enquete.bascule;
+					// Le papier électronique se rafraîchit d'un coup quand on entre dans sa salle.
+					if (ere === 'e2027' && !visite.calme) {
+						rafraichit = true;
+						setTimeout(() => (rafraichit = false), 600);
+					}
 				}
 				derniere = ere;
 				visite.ere = ere;
@@ -179,7 +187,7 @@
 				<span class="geste-nom">Sortez la loupe</span>
 				<span>
 					Un détail cloche dans chaque salle. Cliquez dessus : Frugal vérifie et répare.
-					<button class="lien" onclick={() => (visite.loupe = !visite.loupe)}>
+					<button class="lien" onclick={() => basculerLoupe()}>
 						{visite.loupe ? 'Ranger la loupe' : 'Sortir la loupe'} (touche L)
 					</button>
 				</span>
@@ -201,6 +209,7 @@
 			bind:this={salles[i]}
 			class="salle skin-{ere.id}"
 			class:clair={ere.id === 'e2018' && clair}
+			class:rafraichit={ere.id === 'e2027' && rafraichit}
 			class:gresille={enquete.gresille === `salle-${ere.id}`}
 			id="salle-{ere.salle}"
 			data-ere={ere.id}

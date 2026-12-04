@@ -282,14 +282,14 @@ function fleche(x0: number, y0: number, x1: number, y1: number, demi: number, te
 	return `M${p(0, -demi)}L${p(c, -demi)}L${p(c, -demi * 2)}L${p(long, 0)}L${p(c, demi * 2)}L${p(c, demi)}L${p(0, demi)}Z`;
 }
 
-/** Trace d'une particule : part du point de collision et s'enroule de plus en plus. */
-function piste(angle: number, long: number, k0: number, k1 = k0): string {
+/** Trace d'une particule : file droit sur une distance, puis s'enroule de plus en plus. */
+function piste(angle: number, long: number, k0: number, k1 = k0, droit = 0): string {
 	const pts: Pt[] = [[60, 60]];
 	let x = 60;
 	let y = 60;
 	let a = angle * RAD;
 	for (let s = 0; s < long; s++) {
-		a += k0 + ((k1 - k0) * s) / long;
+		a += s < droit ? k0 : k0 + ((k1 - k0) * (s - droit)) / (long - droit);
 		x += Math.cos(a);
 		y += Math.sin(a);
 		pts.push([x, y]);
@@ -406,14 +406,14 @@ const DESSINS: Record<string, Brut[]> = {
 	higgs: [
 		cercle(60, 60, 43),
 		point(60, 60, 3),
-		piste(-78, 56, 0.012, 0.23),
-		piste(126, 54, -0.012, -0.23),
-		piste(6, 42, 0.012),
-		piste(196, 42, 0.014),
-		piste(48, 27, 0.022),
-		piste(-122, 27, -0.022),
-		tirets([polaire(60, 60, 8, -16), polaire(60, 60, 43, -16)], 2, 6),
-		tirets([polaire(60, 60, 8, 162), polaire(60, 60, 43, 162)], 2, 6)
+		piste(-80, 58, 0.012, 0.24, 18),
+		piste(128, 58, -0.012, -0.24, 18),
+		piste(22, 42, 0.012),
+		piste(200, 42, 0.014),
+		piste(62, 26, -0.022),
+		piste(250, 27, -0.022),
+		tirets([polaire(60, 60, 8, -8), polaire(60, 60, 43, -8)], 2, 6),
+		tirets([polaire(60, 60, 8, 165), polaire(60, 60, 43, 165)], 2, 6)
 	],
 
 	// Une double hélice coupée net par une paire de ciseaux.
@@ -507,11 +507,11 @@ const DESSINS: Record<string, Brut[]> = {
 
 	// L'anneau de lumière, plus épais en bas, et le vide au centre.
 	'trou-noir': [
-		cercle(60, 54, 15),
-		cercle(60, 54, 22.5),
-		arc(60, 54, 30, -15, 195),
-		arc(60, 54, 37.5, 25, 170),
-		arc(60, 54, 45, 62, 140),
+		cercle(60, 52, 16),
+		cercle(60, 52, 24),
+		arc(60, 52, 32, -40, 220),
+		arc(60, 52, 40, 8, 172),
+		arc(60, 52, 48, 50, 130),
 		point(16, 20, 1.6),
 		point(104, 18, 1.4),
 		point(12, 92, 1.4),
@@ -638,8 +638,7 @@ const DESSINS: Record<string, Brut[]> = {
 		'M13 35H35',
 		'M17 35v-6M31 35v-6',
 		'M31 29C38 31 41 38 41 48V63',
-		'M41 63l-3.5 5M41 63l3.5 5',
-		'M56 43C52 44 50 48 50 55',
+		'M41 63l-2.5 4M41 63l2.5 4',
 		'M17 29C14 31 11.5 34 10 38',
 		'M10 104C22 98 36 106 50 101C62 97 82 103 110 99',
 		point(44, 18, 1.6),

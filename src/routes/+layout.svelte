@@ -5,9 +5,15 @@
 	import '@fontsource/vt323';
 	import '@fontsource-variable/unbounded';
 	import '../app.css';
+	import { onMount } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
+	import { soigner } from '../lib/typo';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	onMount(() => soigner());
+	afterNavigate(() => soigner());
 </script>
 
 <svelte:head>

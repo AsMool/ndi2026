@@ -22,12 +22,19 @@ class Enquete {
 	montre = $state<string | null>(null);
 	/** Œuvre qui grésille parce que Pingu vient de s'y poser. */
 	gresille = $state<string | null>(null);
+	/** Question posée à Frugal depuis la page (champ de la salle 5, liens). Le guide l'envoie au panneau. */
+	demande = $state<{ n: number; texte: string } | null>(null);
 	private n = 0;
 	private minuterie: ReturnType<typeof setTimeout> | undefined;
 	private minuterieHumeur: ReturnType<typeof setTimeout> | undefined;
 
 	dire(texte: string, expression: ExpressionFrugal = 'parle', sources?: Source[]) {
 		this.parole = { n: ++this.n, texte, expression, sources };
+	}
+
+	/** Pose une question à Frugal comme si le visiteur l'avait tapée dans le panneau. */
+	demander(texte: string) {
+		this.demande = { n: ++this.n, texte };
 	}
 
 	/** Donne à Pingu une humeur pour un moment, puis le laisse reprendre la sienne. */

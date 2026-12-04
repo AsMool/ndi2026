@@ -10,6 +10,7 @@ interface Sauvegarde {
 	introVue: boolean;
 	poissons: string[];
 	son: boolean;
+	calme: boolean;
 }
 
 /** État global de la visite. Une seule instance, partagée par tous les composants. */
@@ -37,6 +38,10 @@ class Visite {
 	/** Humeur que le récit impose à Pingu (null : il décide seul). */
 	humeurForcee = $state<Humeur | null>(null);
 	revele = $state(false);
+	/** Le panneau de conversation de Frugal est ouvert. */
+	panneau = $state(false);
+	/** Le menu (salles, défis, réglages) est ouvert. */
+	menu = $state(false);
 
 	stade = $derived<StadeFrugal>(Math.min(4, Math.floor(this.repares.length / 2)) as StadeFrugal);
 
@@ -51,6 +56,7 @@ class Visite {
 			this.introVue = s.introVue ?? false;
 			this.poissons = s.poissons ?? [];
 			this.son = false;
+			this.calme = s.calme ?? false;
 		} catch {
 			/* sauvegarde illisible : on repart de zéro */
 		}
@@ -63,7 +69,8 @@ class Visite {
 			repares: this.repares,
 			introVue: this.introVue,
 			poissons: this.poissons,
-			son: this.son
+			son: this.son,
+			calme: this.calme
 		};
 		try {
 			localStorage.setItem(CLE, JSON.stringify(s));
@@ -89,6 +96,10 @@ class Visite {
 		this.introVue = false;
 		this.poissons = [];
 		this.revele = false;
+		this.jeu = false;
+		this.loupe = false;
+		this.panneau = false;
+		this.menu = false;
 		this.phase = 'terminal';
 		this.sauver();
 	}

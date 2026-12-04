@@ -25,7 +25,8 @@
 
 	let racine: HTMLElement;
 	let vue = $state(false);
-	let ouvert = $state(false);
+	// Dans les salles du futur, les sources sont celles de l'ancrage réel : on les montre d'emblée.
+	let ouvert = $state(!reel);
 
 	// Découpe « Le [[date]], le CERN… » en morceaux de texte et en détails vérifiables.
 	type Morceau = { texte: string } | { cle: string };

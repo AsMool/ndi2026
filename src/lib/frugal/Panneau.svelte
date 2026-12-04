@@ -203,6 +203,13 @@
 		});
 	}
 
+	/** La page pose une question à la place du visiteur (champ de la salle 5, liens). */
+	export async function poser(question: string) {
+		// Une réponse est déjà en route : la question attend son tour au lieu d'être perdue.
+		for (let i = 0; enCalcul && i < 60; i++) await pause(80);
+		await envoyer(question);
+	}
+
 	function surSaisie() {
 		const actif = saisie.trim().length > 0;
 		if (actif && !ecoute) surexpression?.('ecoute');
