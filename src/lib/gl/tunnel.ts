@@ -151,13 +151,13 @@ void main() {
 	vec3 col;
 	if (ch > 0.002) {
 		// Retour brutal : secousses, déchirures horizontales, canaux décalés.
-		p += (vec2(bruit(vec2(t * 23.0, 1.0)), bruit(vec2(t * 19.0, 7.0))) - 0.5) * ch * 0.07;
+		p += (vec2(bruit(vec2(t * 5.0, 1.0)), bruit(vec2(t * 4.0, 7.0))) - 0.5) * ch * 0.05;
 		float tranche = floor(p.y * 16.0 + t * 7.0);
-		float saut = floor(t * 14.0);
+		// Les déchirures sautent lentement et la lumière ne vacille plus : rien qui clignote.
+		float saut = floor(t * 3.0);
 		p.x += (h11(tranche + saut * 3.3) - 0.5) * ch * ch * 0.16 * step(0.72, h11(tranche * 3.1 + saut));
 		vec2 d = p * ch * 0.04 + vec2(ch * 0.004, 0.0);
 		col = vec3(tunnel(p + d, px, t).r, tunnel(p, px, t).g, tunnel(p - d, px, t).b);
-		col *= 1.0 + ch * (h11(floor(t * 24.0)) - 0.5) * 0.5;
 	} else {
 		col = tunnel(p, px, t);
 	}

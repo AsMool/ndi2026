@@ -1063,7 +1063,7 @@
 		opacity: 0.62;
 	}
 	.panne {
-		animation: clignote 0.5s steps(2) 6;
+		animation: clignote 1.2s ease-in-out 2;
 	}
 	.invite {
 		display: flex;
@@ -1551,7 +1551,7 @@
 		position: absolute;
 		inset: 0;
 		z-index: 30;
-		animation: eclair 0.5s ease-out both;
+		animation: eclair 1.1s ease-in-out both;
 	}
 	.eclair.ambre {
 		background: #ffe7bd;
@@ -1606,9 +1606,16 @@
 			transform: translateY(-0.28em) rotate(40deg);
 		}
 	}
+	/* Une lueur qui monte et redescend, jamais un écran blanc d'un coup. */
 	@keyframes eclair {
-		from {
+		0% {
 			opacity: 0;
+		}
+		45% {
+			opacity: 0.32;
+		}
+		100% {
+			opacity: 0.18;
 		}
 	}
 
