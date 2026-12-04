@@ -358,32 +358,35 @@
 
 	/* --- L'accueil et le bout du voyage --- */
 	.accueil,
+	/* Fin : le texte se range en bas à gauche, le nuage et Pingu gardent le centre. */
 	.bout {
 		position: absolute;
 		inset: 0;
 		display: grid;
-		align-content: start;
-		justify-content: center;
-		padding-top: 16vh !important;
-		justify-items: center;
-		text-align: center;
-		padding: 0 1.5rem;
+		align-content: end;
+		justify-content: start;
+		justify-items: start;
+		text-align: left;
+		padding: 0 1.5rem calc(7rem + env(safe-area-inset-bottom, 0px)) clamp(1.5rem, 5vw, 4.5rem) !important;
 		animation: apparait 1.4s ease both;
 	}
-	.bout h2 {
-		font-size: clamp(2.8rem, 7vw, 5.5rem);
-	}
-	.bout {
-		align-content: end;
-		padding: 0 1.5rem calc(7rem + env(safe-area-inset-bottom, 0px)) !important;
+	.bout .lore {
+		max-width: 26rem;
 	}
 	.sur {
 		margin: 0;
 		color: var(--ambre, #f2b25c);
 		font-size: 1rem;
 	}
-	.accueil h2,
 	.bout h2 {
+		margin: 0.3rem 0 0.8rem;
+		font-family: var(--f-aube);
+		font-weight: 200;
+		font-size: clamp(2.6rem, 6vw, 5.2rem);
+		line-height: 0.95;
+		letter-spacing: -0.04em;
+	}
+	.accueil h2 {
 		margin: 0.3rem 0 1rem;
 		font-family: var(--f-aube);
 		font-weight: 200;
@@ -678,7 +681,10 @@
 		padding: 0.9rem 1rem 0.7rem;
 	}
 	.etroit .bout {
-		padding-bottom: calc(13rem + env(safe-area-inset-bottom, 0px)) !important;
+		justify-content: center;
+		justify-items: center;
+		text-align: center;
+		padding: 0 1.25rem calc(13rem + env(safe-area-inset-bottom, 0px)) !important;
 	}
 	.etroit .annees {
 		font-size: 1.7rem;

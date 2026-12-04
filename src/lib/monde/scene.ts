@@ -105,6 +105,22 @@ async function ecriteau(
 	return tex;
 }
 
+/** Point rond et doux : sans lui, les particules proches de la caméra sont des carrés. */
+let pointRond: THREE.CanvasTexture | null = null;
+function rond() {
+	if (!pointRond) {
+		pointRond = texture((c, l) => {
+			const g = c.createRadialGradient(l / 2, l / 2, 0, l / 2, l / 2, l / 2);
+			g.addColorStop(0, 'rgba(255,255,255,1)');
+			g.addColorStop(0.45, 'rgba(255,255,255,0.85)');
+			g.addColorStop(1, 'rgba(255,255,255,0)');
+			c.fillStyle = g;
+			c.fillRect(0, 0, l, l);
+		}, 64);
+	}
+	return pointRond;
+}
+
 function panneau(tex: THREE.Texture, l: number, h: number, opts: Partial<THREE.MeshBasicMaterialParameters> = {}) {
 	return new THREE.Mesh(
 		new THREE.PlaneGeometry(l, h),
@@ -247,7 +263,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		}
 		const geo = garder(new THREE.BufferGeometry());
 		geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-		const etoiles = new THREE.Points(geo, garder(new THREE.PointsMaterial({ color: 0xdfe8ff, size: 0.12, fog: false, transparent: true, opacity: 0.9 })));
+		const etoiles = new THREE.Points(geo, garder(new THREE.PointsMaterial({ map: rond(), color: 0xdfe8ff, size: 0.16, fog: false, transparent: true, opacity: 0.9 })));
 		scene.add(etoiles);
 		const voile = garder(new THREE.PlaneGeometry(90, 18, 60, 1));
 		const aurore = new THREE.Mesh(
@@ -907,7 +923,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		ici.set(depart);
 		const geo = garder(new THREE.BufferGeometry());
 		geo.setAttribute('position', new THREE.BufferAttribute(ici, 3));
-		const mat = garder(new THREE.PointsMaterial({ color: 0xffd2b8, size: 0.14, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+		const mat = garder(new THREE.PointsMaterial({ map: rond(), color: 0xffd2b8, size: 0.26, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
 		const nuee = new THREE.Points(geo, mat);
 		const pn = chemin(1);
 		nuee.position.set(pn.x, 13, pn.z - 40);
@@ -1010,7 +1026,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 	}
 	const geoAir = garder(new THREE.BufferGeometry());
 	geoAir.setAttribute('position', new THREE.BufferAttribute(air, 3));
-	const matAir = garder(new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transparent: true, opacity: 0.7, depthWrite: false }));
+	const matAir = garder(new THREE.PointsMaterial({ map: rond(), color: 0xffffff, size: 0.1, transparent: true, opacity: 0.7, depthWrite: false }));
 	const nuage = new THREE.Points(geoAir, matAir);
 	nuage.frustumCulled = false;
 	scene.add(nuage);
