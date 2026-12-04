@@ -6,6 +6,7 @@ import { son } from './son/moteur';
 let loupeExpliquee = false;
 
 export async function basculerSon() {
+	visite.sonChoisi = true;
 	if (visite.son) {
 		visite.son = false;
 		son.couper();

@@ -12,6 +12,14 @@
 
 	onMount(() => {
 		visite.charger();
+		// Le son est activé par défaut, mais le navigateur n'autorise l'audio qu'après un geste :
+		// au premier clic, toucher ou touche, on le démarre avec l'ambiance déjà demandée.
+		const gestes = ['pointerdown', 'keydown', 'touchend', 'click'] as const;
+		const demarrerSon = () => {
+			if (visite.son && !son.actif) son.activer().catch(() => {});
+			if (visite.son ? son.actif : true) gestes.forEach((g) => removeEventListener(g, demarrerSon, true));
+		};
+		gestes.forEach((g) => addEventListener(g, demarrerSon, true));
 		const reduit = matchMedia('(prefers-reduced-motion: reduce)');
 		if (reduit.matches) visite.calme = true;
 		const suit = (e: MediaQueryListEvent) => e.matches && (visite.calme = true);

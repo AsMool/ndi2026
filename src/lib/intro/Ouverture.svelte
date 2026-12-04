@@ -492,12 +492,15 @@
 	}
 
 	function basculerSon() {
+		visite.sonChoisi = true;
 		if (son.actif) {
 			son.couper();
 			visite.son = false;
+			visite.sauver();
 		} else {
 			son.activer().then(() => {
 				visite.son = true;
+				visite.sauver();
 				son.ambiance(
 					etape === 'tunnel'
 						? 'tunnel'

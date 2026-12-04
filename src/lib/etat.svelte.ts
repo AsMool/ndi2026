@@ -10,6 +10,8 @@ interface Sauvegarde {
 	introVue: boolean;
 	poissons: string[];
 	son: boolean;
+	/** Le visiteur a lui-même coupé ou activé le son : son choix l'emporte sur le son par défaut. */
+	sonChoisi?: boolean;
 	calme: boolean;
 	revele?: boolean;
 }
@@ -30,7 +32,9 @@ class Visite {
 	jeu = $state(false);
 	/** La loupe d'enquête est sortie. */
 	loupe = $state(false);
-	son = $state(false);
+	/** Activé par défaut : le contexte audio démarre au premier geste du visiteur. */
+	son = $state(true);
+	sonChoisi = false;
 	/** Version calme : demandée par le système ou par le visiteur. */
 	calme = $state(false);
 	horsLigne = $state(false);
@@ -62,7 +66,8 @@ class Visite {
 			this.repares = s.repares ?? [];
 			this.introVue = s.introVue ?? false;
 			this.poissons = s.poissons ?? [];
-			this.son = false;
+			this.sonChoisi = s.sonChoisi ?? false;
+			this.son = this.sonChoisi ? (s.son ?? true) : true;
 			this.calme = s.calme ?? false;
 			this.revele = s.revele ?? false;
 		} catch {
@@ -78,6 +83,7 @@ class Visite {
 			introVue: this.introVue,
 			poissons: this.poissons,
 			son: this.son,
+			sonChoisi: this.sonChoisi,
 			calme: this.calme,
 			revele: this.revele
 		};
