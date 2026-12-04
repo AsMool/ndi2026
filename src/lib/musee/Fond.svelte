@@ -33,7 +33,10 @@
 	});
 
 	$effect(() => {
-		scene?.regler({ ere, defilement: visite.avance });
+		// Lues avant l'appel : avec `scene?.`, une scène absente au premier passage
+		// empêchait Svelte de s'abonner, et le mur restait figé sur 2006.
+		const reglage = { ere, defilement: visite.avance };
+		scene?.regler(reglage);
 	});
 
 	// Un souvenir réparé : une onde chaude traverse le mur.
