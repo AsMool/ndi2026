@@ -36,8 +36,9 @@ export const MESURES: Mesure[] = [
 	},
 	{
 		quoi: 'Processus graphique du navigateur',
-		valeur: '55 Mo au plus haut',
-		comment: 'Même relevé sur le processus qui dessine les fonds animés. Il est partagé entre tous les onglets.'
+		valeur: '67 Mo au plus haut',
+		comment:
+			'Même relevé sur le processus qui dessine les fonds animés et le couloir en trois dimensions, parcouru d’un bout à l’autre. Il est partagé entre tous les onglets.'
 	},
 	{
 		quoi: 'Tas JavaScript au plus haut',

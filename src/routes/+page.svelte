@@ -17,6 +17,8 @@
 		const suit = (e: MediaQueryListEvent) => e.matches && (visite.calme = true);
 		reduit.addEventListener('change', suit);
 		if (visite.introVue || location.hash.length > 1) visite.phase = 'musee';
+		// On arrive dans le couloir 3D. Un lien vers un endroit précis, ou la version calme, ouvre la page à lire.
+		if (visite.phase === 'musee' && location.hash.length <= 1 && !visite.calme) visite.galerie = true;
 		pret = true;
 		return () => reduit.removeEventListener('change', suit);
 	});
@@ -39,6 +41,7 @@
 		visite.introVue = true;
 		visite.sauver();
 		scrollTo(0, 0);
+		visite.galerie = !visite.calme;
 		if (visite.son) son.ambiance(visite.ere);
 		await tick();
 		document.querySelector<HTMLElement>('#entree h1')?.focus({ preventScroll: true });

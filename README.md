@@ -3,7 +3,7 @@
 Le musée des réussites de l’Humanité, de 2006 à 2046. Site de l’Équipe 1 pour la Nuit de l’Info 2026 (sujet national).
 
 Pingu, un pingouin d’une base antarctique, a tapé n’importe quoi dans le prompt d’une IA obscure et s’est retrouvé en 2046. Revenu en 2026 avec Frugal, une IA de quelques kilo-octets, il construit ce musée en une nuit pendant que ses souvenirs s’effacent.
-Le musée est un couloir de huit salles. L’interface change d’époque avec les œuvres : web brillant de 2006, faux cuir, tout à plat, mode sombre, puis un futur de plus en plus sobre.
+Le musée est un couloir de huit salles, que l’on parcourt en trois dimensions : on avance en faisant défiler ou avec les flèches, on entre dans une salle en traversant un tableau, et le bouton « Couloir 3D » y ramène. La même visite existe en page à lire, ouverte d’office en version calme. L’interface change d’époque avec les œuvres : web brillant de 2006, faux cuir, tout à plat, mode sombre, puis un futur de plus en plus sobre.
 Dans chaque salle, un souvenir s’est abîmé. Le visiteur le repère avec la loupe, Frugal vérifie et répare.
 Les salles 1 à 5 sont des faits réels et sourcés. Les salles 6 à 8 sont une fiction annoncée comme telle.
 Tout se visite au clavier, sans réseau après la première visite, et sans aucune dépendance d’exécution.

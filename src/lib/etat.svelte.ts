@@ -39,6 +39,10 @@ class Visite {
 	/** Humeur que le récit impose à Pingu (null : il décide seul). */
 	humeurForcee = $state<Humeur | null>(null);
 	revele = $state(false);
+	/** Le couloir en 3D est affiché (sinon : la page à lire). */
+	galerie = $state(false);
+	/** Demande de déplacement dans le couloir 3D : n change à chaque demande. */
+	cible3d = $state<{ n: number; salle: number } | null>(null);
 	/** La révélation se joue devant le portrait : le reste du musée se tait. */
 	scene = $state(false);
 	/** Le panneau de conversation de Frugal est ouvert. */
@@ -102,6 +106,7 @@ class Visite {
 		this.poissons = [];
 		this.revele = false;
 		this.scene = false;
+		this.galerie = false;
 		this.jeu = false;
 		this.loupe = false;
 		this.panneau = false;

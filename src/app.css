@@ -70,6 +70,11 @@ body {
 	overflow-x: hidden;
 }
 
+/* Dans le couloir 3D, c'est le couloir qui défile : la page à lire attend dessous, à sa place. */
+html.en-galerie {
+	overflow: hidden;
+}
+
 /* Rien ne doit élargir la page : sur téléphone, un seul élément qui dépasse décale
    tout ce qui est fixe (barre, rail, Frugal). `clip` ne crée pas de zone de défilement. */
 #contenu {
