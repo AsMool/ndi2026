@@ -1,6 +1,7 @@
 // Ce que Frugal dit d'elle-même, sans qu'on lui demande rien.
 // Elle tutoie, fait des phrases courtes et compte tout en poids. L'IA obscure parle pareil : c'est voulu.
 import type { EreId, ExpressionFrugal } from '../types';
+import { TOTAL_SOUVENIRS } from './anomalies';
 
 export interface Replique {
 	texte: string;
@@ -12,6 +13,28 @@ export const ACCUEIL: Replique = {
 	texte:
 		'Je suis Frugal. Je tiens dans la balise de Pingu et je marche sans réseau. Si un détail te paraît faux, sors la loupe.',
 	expression: 'content'
+};
+
+/** Le visiteur revient avec des souvenirs déjà réparés : elle n'a rien perdu. */
+export function RETOUR(repares: number): Replique {
+	if (repares >= TOTAL_SOUVENIRS)
+		return {
+			texte: 'Te revoilà. Les huit souvenirs sont toujours réparés. Le portrait t’attend au bout du couloir.',
+			expression: 'content'
+		};
+	return {
+		texte:
+			repares === 1
+				? 'Te revoilà. J’ai gardé ta réparation : un souvenir sur huit. C’est noté.'
+				: `Te revoilà. J’ai gardé tes réparations : ${repares} souvenirs sur ${TOTAL_SOUVENIRS}. C’est noté.`,
+		expression: 'content'
+	};
+}
+
+/** Le panneau n'a pas pu être chargé (réseau coupé avant sa première ouverture). */
+export const ARCHIVES_ABSENTES: Replique = {
+	texte: 'Je n’arrive pas à ouvrir mes archives. Réessaie dans un instant.',
+	expression: 'nesaitpas'
 };
 
 /** Première entrée dans chaque salle : elle regarde l'interface de l'époque avec ses yeux à elle. */

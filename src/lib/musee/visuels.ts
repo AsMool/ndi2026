@@ -16,7 +16,7 @@ type Brut = string | Trace;
 const RAD = Math.PI / 180;
 const n = (v: number) => Math.round(v * 10) / 10;
 
-// ——— Petites formes de base ———
+// ─── Petites formes de base ───
 
 function cercle(cx: number, cy: number, r: number): string {
 	return `M${n(cx - r)} ${n(cy)}a${r} ${r} 0 1 0 ${n(2 * r)} 0a${r} ${r} 0 1 0 ${n(-2 * r)} 0Z`;
@@ -100,7 +100,7 @@ function croissant(cx: number, cy: number, r: number): string {
 
 const point = (cx: number, cy: number, r = 2): Trace => ({ d: cercle(cx, cy, r), plein: true });
 
-// ——— Courbes calculées ———
+// ─── Courbes calculées ───
 
 const lisse = (pts: Pt[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)} ${n(y)}`).join('');
 
@@ -225,7 +225,7 @@ function rameau(cx: number, cy: number, r: number, a0: number, a1: number, nb: n
 	return [tige, ...feuilles];
 }
 
-// ——— Morceaux réutilisés ———
+// ─── Morceaux réutilisés ───
 
 /** Seringue verticale, aiguille en bas, centrée sur l'origine. */
 function seringue(tr: string, k = 1): Trace[] {
@@ -314,7 +314,7 @@ function proteine(): string[] {
 	];
 }
 
-// ——— Les 26 illustrations ———
+// ─── Les 26 illustrations ───
 
 const DESSINS: Record<string, Brut[]> = {
 	// Une seringue fine et un petit bouclier.

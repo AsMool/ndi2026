@@ -127,8 +127,9 @@
 					// L'ambiance d'abord : la porte sonne la note de la salle où l'on entre.
 					son.ambiance(ere);
 					son.jouer('porte');
-					// La comète change de nom chaque fois qu'on revient dans sa salle.
-					if (ere === 'e2014') enquete.bascule = !enquete.bascule;
+					// La comète change de nom chaque fois qu'on quitte sa salle : fausse à la première visite,
+					// juste à la deuxième, et ainsi de suite.
+					if (derniere === 'e2014') enquete.bascule = !enquete.bascule;
 					// Le papier électronique se rafraîchit d'un coup quand on entre dans sa salle.
 					if (ere === 'e2027' && !visite.calme) {
 						rafraichit = true;
@@ -161,7 +162,7 @@
 	<header class="seuil" id="entree">
 		<div class="seuil-texte">
 			<p class="seuil-sur">Le musée des réussites de l’Humanité, 2006 → 2046</p>
-			<h1 data-sol>Mémoire vive</h1>
+			<h1 data-sol tabindex="-1">Mémoire vive</h1>
 			<div class="histoire">
 				<p>
 					Pingu, un pingouin d’une base en Antarctique, a tapé n’importe quoi dans le prompt d’une
@@ -219,6 +220,7 @@
 			<div class="salle-dedans">
 				<header class="entree">
 					<p class="numero">
+						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 						<span
 							class="detail num"
 							class:abime={anomalieSalle}
@@ -258,6 +260,7 @@
 					{#if ere.id === 'e2042'}
 						<p class="signature">
 							Pingu, base antarctique, nuit du 3 au 4 décembre
+							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 							<span
 								class="detail"
 								class:abime={enquete.estActive(ANOMALIE_PAR_ERE.e2042.id)}

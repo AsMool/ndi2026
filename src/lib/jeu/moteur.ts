@@ -265,6 +265,7 @@ export function creerMoteur(options: OptionsMoteur = {}): Moteur {
 	let plateformes: Plateforme[] = [];
 	let docL = 0;
 	let docH = 0;
+	let largeurFigee = false;
 	let vw = 0;
 	let vh = 0;
 	let prochainScan = 0;
@@ -296,6 +297,12 @@ export function creerMoteur(options: OptionsMoteur = {}): Moteur {
 	function mesurer() {
 		vw = window.innerWidth;
 		vh = window.innerHeight;
+		// Une page qui cache son débordement horizontal ne se parcourt pas de côté : le jeu non plus.
+		const cache = (el: Element) => {
+			const o = getComputedStyle(el).overflowX;
+			return o === 'hidden' || o === 'clip';
+		};
+		largeurFigee = cache(document.documentElement) || cache(document.body);
 	}
 
 	function placerPoisson(a: Ancre, x1: number, x2: number, y: number) {
@@ -313,7 +320,7 @@ export function creerMoteur(options: OptionsMoteur = {}): Moteur {
 		const sx = window.scrollX;
 		const sy = window.scrollY;
 		const racine = document.documentElement;
-		docL = Math.max(racine.scrollWidth, racine.clientWidth);
+		docL = largeurFigee ? racine.clientWidth : Math.max(racine.scrollWidth, racine.clientWidth);
 		docH = Math.max(racine.scrollHeight, racine.clientHeight);
 
 		const portee = R.porteeScan * vh;

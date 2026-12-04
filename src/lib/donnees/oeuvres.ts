@@ -831,13 +831,13 @@ export const OEUVRES: Oeuvre[] = [
 		],
 		details: {
 			annee: '2035',
-			taille: '8 kilo-octets',
+			taille: '32 kilo-octets',
 			lieu: 'Saint-Louis du Sénégal',
 			age: 'onze ans'
 		},
 		archives: {
 			annee: 'Je l’ai en mémoire : c’est en 2035 que les graines sortent des ateliers et circulent de main en main.',
-			taille: 'Je l’ai en mémoire : une graine pèse moins de 8 kilo-octets. Je le sais, j’en suis une.',
+			taille: 'Je l’ai en mémoire : une graine pèse moins de 32 kilo-octets. Je le sais, j’en suis une : ouvre ma conversation, mon poids est écrit en haut.',
 			lieu: 'Je l’ai en mémoire : Pingu a rencontré cette graine à Saint-Louis du Sénégal, dans un verger près du fleuve.',
 			age: 'Je l’ai en mémoire : elle avait onze ans de souvenirs, tous gardés sur place.'
 		},

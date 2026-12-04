@@ -117,7 +117,7 @@ function semeur(intervalle: () => number, semer: (t: number) => void, premier = 
 
 const entier = (a: number, b: number) => Math.floor(alea(a, b + 1));
 
-// ——— La base, le voyage, l'IA obscure ———
+// ─── La base, le voyage, l'IA obscure ───
 
 const banquise: Fabrique = (s, sortie, t) => {
 	const a = new Atelier(s, t);
@@ -228,7 +228,7 @@ const obscure: Fabrique = (s, sortie, t) => {
 	return { reverb: 0.5, arreter: (q) => a.arreter(q) };
 };
 
-// ——— Les huit salles ———
+// ─── Les huit salles ───
 
 /** 2006 : clochettes cristallines, brillantes, espacées. */
 const e2006: Fabrique = (s, sortie) => {

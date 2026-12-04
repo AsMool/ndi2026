@@ -57,9 +57,9 @@
 	gap: 0.5rem;
 	align-items: center;
 }
-.mot,
+.couloir .mot,
 .mot-entree p,
-.signature {
+.couloir .signature {
 	font-family: var(--f-main);
 	font-size: 1.28rem;
 	line-height: 1.34;
@@ -303,6 +303,12 @@
 	.histoire,
 	.gestes {
 		grid-template-columns: 1fr;
+	}
+}
+/* Sous 1000 px le rail du temps passe à l'horizontale sous la barre : le seuil lui laisse la place. */
+@media (max-width: 999px) {
+	.seuil {
+		padding-top: 7.75rem;
 	}
 }
 

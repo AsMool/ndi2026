@@ -9,7 +9,11 @@ const CACHE = `memoire-vive-${version}`;
 // Les polices existent en dizaines de sous-ensembles : on ne garde d'avance que le latin de base.
 const utile = (chemin: string) => !/\.(woff2?|ttf)$/.test(chemin) || /-latin-(?!ext)[^/]*\.woff2$/.test(chemin);
 
-const FIXES = [...immutable, ...assets, ...prerendered].map((f) => f.path as string).filter(utile);
+// Les chemins du manifeste sont relatifs à la racine du site ('' pour l'accueil) : on les rend absolus,
+// sinon l'accueil ne serait pas gardé et le musée ne s'ouvrirait pas hors ligne dès la première visite.
+const absolu = (chemin: string) => new URL(chemin || './', self.location.href).pathname;
+
+const FIXES = [...immutable, ...assets, ...prerendered].map((f) => absolu(f.path as string)).filter(utile);
 const CONNUS = new Set(FIXES);
 
 self.addEventListener('install', (e) => {

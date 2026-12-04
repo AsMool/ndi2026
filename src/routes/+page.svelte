@@ -56,6 +56,13 @@
 			.rideau {
 				display: none !important;
 			}
+			/* Sans script, rien ne peut déplier les sources : elles restent ouvertes. */
+			.sources ul[hidden] {
+				display: block !important;
+			}
+			.bouton-sources {
+				display: none !important;
+			}
 		</style>
 	</noscript>
 </svelte:head>

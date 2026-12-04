@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { soignerTexte } from '../typo';
 	// Panneau de conversation de Frugal. Il ne dessine pas le personnage : la page le pose à côté.
 	// Position réglable par la page : --panneau-droite, --panneau-bas (20 px par défaut).
 	import { tick, untrack } from 'svelte';
@@ -46,7 +47,7 @@
 	}
 
 	const STADES = ['graine', 'jeune pousse', 'pousse', 'presque grande', 'grande'];
-	const ACCUEIL = 'Pose-moi une question sur une œuvre : je cherche dans mes archives et je cite mes sources.';
+	const ACCUEIL = 'Pose-moi une question sur une œuvre\u00a0: je cherche dans mes archives et je cite mes sources.';
 	/** Caractères par seconde. */
 	const VITESSE = 120;
 	const INDICE = '__indice__';
@@ -134,9 +135,13 @@
 		if (derniere) surexpression?.(derniere.expression);
 	}
 
+	// Le fil s'écrit après le passage de la typographie sur la page : les insécables se posent ici.
+	const insecables = soignerTexte;
+
 	function ajouter(m: Omit<Message, 'id' | 'affiche'>) {
 		terminer();
-		messages.push({ ...m, id: prochain++, affiche: m.de === 'visiteur' ? m.texte.length : 0 });
+		const texte = m.de === 'frugal' ? insecables(m.texte) : m.texte;
+		messages.push({ ...m, texte, id: prochain++, affiche: m.de === 'visiteur' ? texte.length : 0 });
 		if (m.de === 'frugal') demarrer();
 	}
 
@@ -174,7 +179,7 @@
 			r = await moteur.repondre(question, { ...contexte });
 		} catch {
 			r = {
-				texte: 'Je n’ai pas réussi à chercher. La question peut être reposée telle quelle.',
+				texte: 'Je n’ai pas réussi à chercher. Repose ta question telle quelle.',
 				sources: [],
 				oeuvres: [],
 				expression: 'nesaitpas',

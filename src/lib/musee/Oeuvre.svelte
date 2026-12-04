@@ -26,6 +26,7 @@
 	let racine: HTMLElement;
 	let vue = $state(false);
 	// Dans les salles du futur, les sources sont celles de l'ancrage réel : on les montre d'emblée.
+	// svelte-ignore state_referenced_locally
 	let ouvert = $state(!reel);
 
 	// Découpe « Le [[date]], le CERN… » en morceaux de texte et en détails vérifiables.
@@ -88,6 +89,7 @@
 
 {#snippet detail(cle: string)}
 	{@const faux = enquete.abime(oeuvre.id, cle)}
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<span
 		class="detail"
 		class:abime={faux !== null}
@@ -164,6 +166,7 @@
 						<li>
 							<a href={s.url} target="_blank" rel="noopener noreferrer">{s.titre}</a>
 							<span class="editeur">{s.editeur}</span>
+							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 							<span
 								class="consulte"
 								class:detail={!!anomalieSource}

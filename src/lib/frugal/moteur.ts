@@ -295,7 +295,7 @@ async function parReseau(question: string, contexte: Contexte): Promise<Reponse 
 			signal: coupure.signal
 		});
 		if (r.status !== 200) {
-			// 501, 404, 405 : l'adresse n'est pas branchée, inutile d'insister.
+			// 204, 501, 404, 405 : l'adresse n'est pas branchée, inutile d'insister.
 			reposJusqua = Date.now() + (r.status >= 500 && r.status !== 501 ? REPOS_COURT : REPOS_LONG);
 			return null;
 		}

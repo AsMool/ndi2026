@@ -1,0 +1,32 @@
+# Les défis, un par un
+
+Pour chaque défi : ce que demande l’énoncé, où et comment le site le tient, et ce qu’il reste à faire par l’équipe. Tous les défis se jouent dans la page du musée : aucun ne vit sur un site à part.
+
+Les accès en un clic sont aussi sur la page `/a-propos#defis` et dans le menu du musée.
+
+| Défi | Ce que demande l’énoncé | Où et comment c’est tenu | Reste à faire par l’équipe |
+|---|---|---|---|
+| **Sujet national**<br>Musée des réussites de l’Humanité, 2006 → 2046 | Taper n’importe quoi dans le prompt d’une obscure IA, voyage en 2046, retour en 2026.<br>Un musée de 2006 à 2046, ouvert au plus grand nombre.<br>Des souvenirs du futur qui s’effacent.<br>Transmettre, inspirer, faire rêver. | `/` : l’ouverture est un terminal où l’on tape ce qu’on veut (`src/lib/intro/Ouverture.svelte`), puis un couloir de huit salles (`src/lib/musee/Couloir.svelte`).<br>Salles 1 à 5 : faits réels, sources sous chaque fiche. Salles 6 à 8 : fiction annoncée, avec un encadré « Ce qu’on sait vraiment, en 2026 » (`src/lib/donnees/oeuvres.ts`).<br>Un souvenir abîmé par salle ; les réparer lève le voile de la fin (`src/lib/final/Denouement.svelte`).<br>Clavier, version calme, lecture sans JavaScript : voir `/a-propos#accessibilite`. | Compléter l’équipe dans `src/lib/donnees/equipe.ts`.<br>Relire les fiches une dernière fois sur le site en ligne. |
+| **Le pingouin prend la page**<br>KPS, ESIEA Paris | Un mini-jeu dans la page du défi principal.<br>Les éléments HTML de la page servent au jeu.<br>Pingu, la mascotte de KPS, en est le héros. | Touche `J` ou bouton « Jouer » : Pingu se pilote dans la page du musée (`src/lib/musee/Compagnon.svelte`, `src/lib/jeu/moteur.ts`).<br>Les titres, cartels, cadres et boutons marqués `data-sol` sont ses plateformes.<br>Quand il se pose sur une œuvre abîmée, elle grésille : le jeu sert l’enquête.<br>Manette tactile sur téléphone (`src/lib/jeu/Manette.svelte`).<br>`/pingu` : toutes ses humeurs, ses déplacements et ses gestes. | Essayer le jeu sur un vrai téléphone. |
+| **Frugal AI** | Un assistant intégré à l’application.<br>Une démonstration en ligne et hors ligne.<br>Les mesures : temps de réponse, mémoire, taille.<br>En plus : plusieurs langues, voix, sources, installation hors ligne. | Frugal est en bas à droite de chaque salle, avec un panneau de conversation (`src/lib/frugal/Panneau.svelte`) et un champ dans la salle 5.<br>Hors ligne : index plein texte des fiches, écrit à la main, environ 16 Ko, réponse en moins d’une milliseconde (`src/lib/frugal/moteur.ts`). Le service worker garde le site en cache.<br>En ligne : `POST /api/frugal` est essayé d’abord, avec repli silencieux sur les archives.<br>Mesures : le panneau affiche le poids de l’index et le temps de chaque réponse ; `/a-propos#frugal` refait la mesure sur l’appareil.<br>Sources : chaque réponse cite les sources des fiches utilisées.<br>Installation : manifeste et service worker. | Brancher le moteur distant dans `src/routes/api/frugal/+server.ts` (voir le README), sinon la démonstration « en ligne » utilise les mêmes archives.<br>Mesurer la mémoire prise par le moteur.<br>Essayer la coupure de réseau sur le site en ligne.<br>Non fait : autres langues que le français, voix parlée (Frugal s’exprime par des notes). |
+| **Bug dans la matrice** | Des anomalies discrètes, mais trouvables.<br>Des indices.<br>Un document qui inventorie chaque anomalie. | Huit souvenirs abîmés, un par salle, de six natures différentes : détail faux, détail qui change, bouton d’une autre époque, source impossible, numéro de salle, signature (`src/lib/donnees/anomalies.ts`).<br>Loupe : touche `L`. Trois indices par salle, donnés par Frugal ; Pingu fait grésiller l’œuvre abîmée ; le rail du temps marque les salles réparées.<br>Inventaire : `docs/anomalies.md`. | Si un PDF est demandé, exporter `docs/anomalies.md`.<br>Mettre ce document à jour si `anomalies.ts` change. |
+| **Prends tes ailes** | 300 Mo de mémoire au plus pendant la visite, côté navigateur.<br>Les techniques employées sont notées. | Aucune dépendance d’exécution (`package.json`).<br>Aucune image, aucun fichier audio dans les salles : SVG, shaders, sons synthétisés.<br>Ouverture, panneau de Frugal, moteur et fiches chargés à la demande.<br>Polices auto-hébergées, caractères latins seulement.<br>Shaders plafonnés (densité de pixels limitée à 1,5) et arrêtés hors écran (`src/lib/gl/scene.ts`).<br>Une seule boucle d’animation, arrêtée quand l’onglet est caché (`src/lib/horloge.ts`).<br>Explications publiques : `/a-propos#sobriete`. | Mesurer sur le site construit et remplir `MESURES` dans `src/lib/donnees/equipe.ts` : les lignes vides s’affichent « à mesurer ». |
+| **TELEVORA** | Un film de 30 secondes en 3D, en MP4, 1080p au moins.<br>Une histoire, une bande-son libre de droits. | La salle de projection est au bout du couloir, après la fin (`src/lib/final/Generique.svelte`, ancre `/#generique`).<br>Le lecteur accepte des sous-titres et ne charge le film que si on lance la lecture. | Déposer `static/video/televora.mp4` et, s’il y en a, `static/video/televora.vtt`.<br>Passer `FILM.disponible` à `true` dans `src/lib/donnees/generique.ts`.<br>Vérifier les droits de la bande-son. |
+
+## Ce que tous les défis ont en commun
+
+| Attente du jury | Où c’est tenu | Reste à faire |
+|---|---|---|
+| Tous les défis à un clic du site principal | Menu du musée, générique de fin, `/a-propos#defis` | |
+| Accessibilité : clavier, focus visible, contrastes, mouvement réduit, page en français | `/a-propos#accessibilite` décrit ce qui est fait | Passer un outil de mesure des contrastes sur les huit salles |
+| Licence libre | `LICENSE` (MIT), polices sous SIL Open Font License 1.1 | |
+| Usage de l’IA déclaré | `/a-propos#ia` et README | Adapter la phrase si l’équipe veut préciser |
+| Aucune clé d’API dans le navigateur | Les routes `/api` lisent la clé côté serveur ; rien n’est branché aujourd’hui | Mettre la clé dans les variables d’environnement de l’hébergeur |
+| Le site tient si le modèle distant tombe | Frugal retombe sur ses archives après 2,5 secondes au plus, sans message d’erreur | |
+
+## Avant le dépôt
+
+1. Compléter `EQUIPE` et `MESURES` dans `src/lib/donnees/equipe.ts`.
+2. Ajouter le film TELEVORA et passer `FILM.disponible` à `true`.
+3. Lancer `npm run check` puis `npm run build`.
+4. Sur le site en ligne : passer l’ouverture, traverser les huit salles au clavier, réparer un souvenir, poser une question à Frugal, couper le réseau et recommencer.

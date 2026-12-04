@@ -216,7 +216,8 @@ vec3 aube(vec2 uv, float px) {
 	col += AMBRE * exp(-max(-dy, 0.0) / mix(0.004, 0.045, e)) * (1.0 - hautCiel) * bords * mix(0.06, 0.17, e);
 	float ep = px * mix(0.5, 1.0, e);
 	float ligne = 1.0 - smoothstep(ep, ep + 1.2 * px, abs(dy));
-	col += mix(AMBRE, vec3(1.0, 0.93, 0.80), 0.6 * e) * ligne * bords;
+	// Avant l'aube, la ligne reste un fil discret : elle passe derrière du texte et ne doit pas le barrer.
+	col += mix(AMBRE, vec3(1.0, 0.93, 0.80), 0.6 * e) * ligne * bords * mix(0.3, 1.0, e);
 	return col;
 }
 

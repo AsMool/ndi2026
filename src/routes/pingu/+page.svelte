@@ -30,7 +30,7 @@
 
 <main class="atelier">
 	<header>
-		<a href="/">Retour au musée</a>
+		<a href="/">Retour au musée</a> · <a href="/a-propos">À propos et crédits</a>
 		<h1>Pingu</h1>
 		<p>
 			La mascotte de KPS, redessinée trait pour trait puis articulée. Vingt humeurs, douze

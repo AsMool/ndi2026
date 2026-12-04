@@ -118,7 +118,7 @@ export const ANOMALIES: Anomalie[] = [
 			'« Nuit du 3 au 4 décembre 2062 ». C’était 2026.'
 		],
 		verdict:
-			'Il a écrit 2062 pour 2026 : deux chiffres croisés, comme pour la comète. C’était le dernier. C’est noté.'
+			'Il a écrit 2062 pour 2026 : deux chiffres croisés, comme pour la comète. C’est noté.'
 	}
 ];
 
