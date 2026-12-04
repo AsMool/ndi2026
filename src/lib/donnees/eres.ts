@@ -53,7 +53,7 @@ export const ERES: Ere[] = [
 		nom: 'Cette nuit',
 		reel: true,
 		entree:
-			'Vous y êtes. Des cases bien rangées, de grandes lettres, et au milieu de chaque page un champ où l’on tape ce qu’on veut. Je sais ce que ça fait, de taper n’importe quoi.',
+			'Vous y êtes. Au milieu de chaque page, un champ où l’on parle à une IA. Je sais ce que ça fait, de taper n’importe quoi dedans : c’est comme ça que je suis parti.',
 		style: 'Grille en cases, grand sérif, champ de saisie au centre.'
 	},
 	{
@@ -61,11 +61,11 @@ export const ERES: Ere[] = [
 		salle: 6,
 		de: 2027,
 		a: 2033,
-		nom: 'Le virage',
+		nom: 'L’éblouissement',
 		reel: false,
 		entree:
-			'À partir d’ici, je raconte ce que j’ai vu. Il y a eu des années dures, et l’énergie a manqué. Alors les écrans sont devenus du papier : ils ne consomment que lorsqu’ils changent.',
-		style: 'Papier électronique : encre, blanc cassé, rien qui brille.'
+			'À partir d’ici, je raconte ce que j’ai vu. Les IA sont devenues immenses. Elles répondaient à tout, partout, tout le temps, et les villes brillaient toute la nuit. Personne ne regardait ce que ça coûtait. Puis un hiver, le réseau a lâché.',
+		style: 'Lumière partout, écrans sans fin, jusqu’à la panne.'
 	},
 	{
 		id: 'e2034',
@@ -75,7 +75,7 @@ export const ERES: Ere[] = [
 		nom: 'La sobriété',
 		reel: false,
 		entree:
-			'On a gardé ce qui servait. Une seule couleur, peu de mots, des machines qu’on répare. Je me souviens qu’on respirait mieux.',
+			'Après la panne, on a gardé ce qui servait : une seule couleur, peu de mots, des machines qu’on répare. Les IA ont appris à tenir dans presque rien. C’est de là que vient Frugal.',
 		style: 'Crépuscule : charbon, ambre, presque aucun ornement.'
 	},
 	{

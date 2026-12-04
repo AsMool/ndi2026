@@ -20,6 +20,8 @@ export interface Monde {
 	taille(l: number, h: number): void;
 	/** De 0 à 1 : l'IA obscure prend la forme de Frugal. */
 	reveler(k: number): void;
+	/** Pour chaque époque, un souvenir y est-il encore abîmé ? */
+	abimer(eres: boolean[]): void;
 	detruire(): void;
 }
 
@@ -39,7 +41,7 @@ const TEINTES: Teinte[] = [
 	{ ciel: 0xf3e9d8, brume: [12, 75], ambiance: 0xfff4e4, force: 0.8, lumiere: 0xffe0b0, hauteur: 5 },
 	{ ciel: 0x10131c, brume: [6, 60], ambiance: 0x5560a0, force: 0.5, lumiere: 0x8c96ff, hauteur: 2.2 },
 	{ ciel: 0xece6d6, brume: [10, 65], ambiance: 0xffffff, force: 1.0, lumiere: 0xfff6dc, hauteur: 3 },
-	{ ciel: 0xa9a7a0, brume: [8, 60], ambiance: 0xffffff, force: 0.9, lumiere: 0xffffff, hauteur: 2.6 },
+	{ ciel: 0x0b1a2e, brume: [8, 70], ambiance: 0x8fd8ff, force: 1.1, lumiere: 0x9fe8ff, hauteur: 2.6 },
 	{ ciel: 0x15110e, brume: [8, 70], ambiance: 0x6b4a2a, force: 0.45, lumiere: 0xf2b25c, hauteur: 6 },
 	{ ciel: 0x1a1c2c, brume: [14, 120], ambiance: 0xffb59a, force: 0.7, lumiere: 0xffc6a0, hauteur: 2 }
 ];
@@ -133,7 +135,7 @@ function bruit(c: CanvasRenderingContext2D, l: number, base: string, grain: numb
 	c.putImageData(img, 0, 0);
 }
 
-export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boolean }): Promise<Monde> {
+export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boolean; saisie?: string }): Promise<Monde> {
 	const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'low-power' });
 	rendu.setPixelRatio(Math.min(devicePixelRatio, opts.etroit ? 1.5 : 1.25));
 	rendu.toneMapping = THREE.ACESFilmicToneMapping;
@@ -170,11 +172,29 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		['Lato', '#14393a', '300'],
 		['Poppins', '#c7ccff', '600'],
 		['"Instrument Serif"', '#1b1b1f', '400'],
-		['"Literata Variable"', '#141414', '400'],
+		['Poppins', '#bff4ff', '300'],
 		['VT323', '#f2b25c', '400'],
 		['"Unbounded Variable"', '#ffe6d8', '200']
 	] as const;
 	const ANNEES = ['2006', '2010', '2014', '2018', '2022', '2027', '2034', '2046'];
+	const anneau = garder(new THREE.TorusGeometry(5.2, 0.07, 8, 96));
+	const PORTES = [0x5cb615, 0xc9412e, 0x0d7c71, 0x8c96ff, 0xd9f26a, 0x7cf7ff, 0xf2b25c, 0xff8f7a];
+	const portes: { o: THREE.Mesh; z: number }[] = [];
+	anims.push((t, u) => {
+		const cz = zDe(u);
+		portes.forEach((p, i) => {
+			const d = cz - p.z;
+			p.o.visible = d > -2 && d < 60;
+			if (!p.o.visible) return;
+			p.o.rotation.z = t * 0.15 + i;
+			// En approchant, l'anneau s'ouvre un peu, puis se referme derrière nous.
+			const k = Math.max(0, 1 - Math.abs(d - 3) / 10);
+			p.o.scale.setScalar(1 + k * 0.25);
+			(p.o.material as THREE.MeshBasicMaterial).opacity = 0.35 + k * 0.6;
+		});
+	});
+	const enseignes: { m: THREE.Mesh; base: THREE.Vector3; fantomes: THREE.Mesh[] }[] = [];
+	let abimees: boolean[] = [];
 	await Promise.all(
 		ANNEES.map(async (a, i) => {
 			const [police, couleur, graisse] = POLICES[i];
@@ -184,6 +204,23 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			const p = chemin(u);
 			m.position.set(p.x, p.y + 3.2, p.z - 14);
 			scene.add(m);
+			// Deux fantômes décalés, rouge et bleu, pour les années dont un souvenir est abîmé.
+			const fantomes = [0xff3b5c, 0x3bd8ff].map((couleur) => {
+				const f = panneau(tex, 16, 4, { fog: true, color: couleur, blending: THREE.AdditiveBlending, opacity: 0 });
+				f.position.copy(m.position);
+				scene.add(f);
+				return f;
+			});
+			enseignes[i] = { m, base: m.position.clone(), fantomes };
+			// La porte de l'époque : un anneau de lumière que l'on traverse.
+			const pp = chemin(DEBUT + i * PART);
+			const porte = new THREE.Mesh(
+				anneau,
+				garder(new THREE.MeshBasicMaterial({ color: PORTES[i], transparent: true, opacity: 0.9, toneMapped: false, fog: true }))
+			);
+			porte.position.set(pp.x, pp.y + 0.6, pp.z);
+			scene.add(porte);
+			portes.push({ o: porte, z: pp.z });
 		})
 	);
 
@@ -248,7 +285,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			new THREE.MeshPhysicalMaterial({ color: 0xbfe9ff, roughness: 0.04, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.55, envMapIntensity: 1.6 })
 		);
 		const boule = garder(new THREE.SphereGeometry(1, 32, 20));
-		const bulles = new THREE.InstancedMesh(boule, verre, Math.round(70 * dense));
+		const bulles = new THREE.InstancedMesh(boule, verre, Math.round(34 * dense));
 		const depart: { p: THREE.Vector3; r: number; v: number }[] = [];
 		const m = new THREE.Matrix4();
 		for (let k = 0; k < bulles.count; k++) {
@@ -287,6 +324,76 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			bouton.position.y = pb.y + Math.sin(t * 0.8) * 0.3;
 			reflet.position.y = bouton.position.y + 0.5;
 		});
+		// Le bureau de 2006 : une colline verte, un ciel bleu, des nuages, et des fenêtres bombées.
+		const colline = new THREE.Mesh(
+			garder(new THREE.SphereGeometry(70, 48, 24)),
+			garder(new THREE.MeshStandardMaterial({ color: 0x4fae2c, roughness: 0.75 }))
+		);
+		const pc0 = chemin(u0 + 0.03);
+		colline.position.set(pc0.x - 10, -66, pc0.z - 45);
+		colline.scale.set(1.6, 1, 1);
+		scene.add(colline);
+		const nuageTex = garder(texture((cx, l) => {
+			const g = cx.createRadialGradient(l / 2, l / 2, 0, l / 2, l / 2, l / 2);
+			g.addColorStop(0, 'rgba(255,255,255,0.95)');
+			g.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+			g.addColorStop(1, 'rgba(255,255,255,0)');
+			cx.fillStyle = g;
+			cx.fillRect(0, 0, l, l);
+		}));
+		for (let k = 0; k < 14; k++) {
+			const nuage = new THREE.Sprite(garder(new THREE.SpriteMaterial({ map: nuageTex, transparent: true, depthWrite: false, fog: false })));
+			const p = chemin(u0 + (k / 14 - 0.4) * PART * 1.2);
+			nuage.position.set(p.x + (Math.random() - 0.5) * 70, 14 + Math.random() * 10, p.z - 30 - Math.random() * 30);
+			nuage.scale.set(14 + Math.random() * 10, 6 + Math.random() * 3, 1);
+			scene.add(nuage);
+		}
+		// Les fenêtres : barre de titre bleue bombée, bouton rouge pour fermer, contenu blanc.
+		const NOMS = ['Mes souvenirs', 'Lecteur de musique', 'Messagerie', 'Mes photos'];
+		const fenetres: { g: THREE.Group; y: number; v: number }[] = [];
+		for (let k = 0; k < NOMS.length; k++) {
+			const tex = garder(texture((cx, l) => {
+				const h = l * 0.62;
+				cx.fillStyle = '#ece9d8';
+				cx.fillRect(0, 0, l, h);
+				const g = cx.createLinearGradient(0, 0, 0, 34);
+				g.addColorStop(0, '#3a8cf0');
+				g.addColorStop(0.5, '#0058e6');
+				g.addColorStop(1, '#2a6fe0');
+				cx.fillStyle = g;
+				cx.fillRect(0, 0, l, 34);
+				cx.fillStyle = 'rgba(255,255,255,0.35)';
+				cx.fillRect(0, 2, l, 10);
+				cx.fillStyle = '#e04a2a';
+				cx.fillRect(l - 34, 6, 24, 22);
+				cx.strokeStyle = '#fff';
+				cx.lineWidth = 3;
+				cx.beginPath(); cx.moveTo(l - 28, 11); cx.lineTo(l - 16, 23); cx.moveTo(l - 16, 11); cx.lineTo(l - 28, 23); cx.stroke();
+				cx.fillStyle = '#fff';
+				cx.font = 'bold 17px Tahoma, Verdana, sans-serif';
+				cx.fillText(NOMS[k], 10, 23);
+				cx.fillStyle = '#ffffff';
+				cx.fillRect(8, 42, l - 16, h - 50);
+				cx.fillStyle = k % 2 ? '#5cb615' : '#3a8cf0';
+				for (let i = 0; i < 4; i++) cx.fillRect(18 + i * 58, 54, 44, 44);
+				cx.fillStyle = '#9a9a9a';
+				for (let y = 112; y < h - 14; y += 14) cx.fillRect(18, y, (l - 52) * (0.4 + Math.random() * 0.6), 5);
+			}, 256));
+			tex.repeat.set(1, 0.62);
+			tex.offset.set(0, 0.38);
+			const g = new THREE.Group();
+			const verre = new THREE.Mesh(garder(new THREE.PlaneGeometry(6, 3.72)), garder(new THREE.MeshBasicMaterial({ map: tex, fog: true, side: THREE.DoubleSide })));
+			const ombre = new THREE.Mesh(garder(new THREE.PlaneGeometry(6.3, 4)), garder(new THREE.MeshBasicMaterial({ color: 0x0b2a5a, transparent: true, opacity: 0.25 })));
+			ombre.position.set(0.25, -0.25, -0.05);
+			g.add(ombre, verre);
+			const cote = k % 2 ? 1 : -1;
+			const y = 3 + (k % 3) * 2.4;
+			g.position.copy(aCote(u0 - PART * 0.3 + k * PART * 0.2, cote * (4.2 + (k % 2)), y));
+			g.rotation.y = cote * -0.45;
+			scene.add(g);
+			fenetres.push({ g, y, v: k });
+		}
+		anims.push((t) => fenetres.forEach((f) => (f.g.position.y = f.y + Math.sin(t * 0.6 + f.v) * 0.25)));
 		// Un sol miroir bleu ciel, comme les reflets sous les logos de l'époque.
 		const sol = new THREE.Mesh(
 			garder(new THREE.PlaneGeometry(80, PART * LONG * 1.2)),
@@ -502,72 +609,156 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		const champ = new THREE.Group();
 		const cadre = new THREE.Mesh(garder(new RoundedBoxGeometry(12, 1.6, 0.3, 4, 0.7)), garder(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })));
 		champ.add(cadre);
-		const tex = garder(await ecriteau('Demandez ce que vous voulez…', '"Instrument Serif"', '#5a5a60', { taille: 110, largeur: 1400, hauteur: 200 }));
+		// Le champ tape ce que le visiteur a écrit dans l'ouverture : c'est comme ça que Pingu est parti.
+		try {
+			await document.fonts.load('110px "Instrument Serif"');
+		} catch {
+			/* police de secours */
+		}
+		const toileChamp = document.createElement('canvas');
+		toileChamp.width = 1400;
+		toileChamp.height = 200;
+		const cc = toileChamp.getContext('2d')!;
+		const tex = garder(new THREE.CanvasTexture(toileChamp));
+		tex.colorSpace = THREE.SRGBColorSpace;
+		const INVITE = 'Demandez ce que vous voulez…';
+		const phrase = (opts.saisie || 'emmène-moi loin').slice(0, 34);
+		let affiche = '';
+		function ecrireChamp(texte: string, gris: boolean) {
+			if (texte === affiche) return;
+			affiche = texte;
+			cc.clearRect(0, 0, 1400, 200);
+			cc.font = '110px "Instrument Serif", Georgia, serif';
+			cc.textBaseline = 'middle';
+			cc.fillStyle = gris ? '#8a8a90' : '#1b1b1f';
+			cc.fillText(texte, 20, 104, 1360);
+			tex.needsUpdate = true;
+		}
+		ecrireChamp(INVITE, true);
 		const ecrit = panneau(tex, 10.5, 1.5);
 		ecrit.position.set(-0.4, 0, 0.17);
 		champ.add(ecrit);
 		const curseur = new THREE.Mesh(garder(new THREE.PlaneGeometry(0.06, 0.9)), garder(new THREE.MeshBasicMaterial({ color: 0x1b1b1f })));
-		curseur.position.set(5.2, 0, 0.17);
+		curseur.position.set(-5, 0, 0.17);
 		champ.add(curseur);
 		const pc = chemin(u0 + 0.03);
 		champ.position.set(pc.x, pc.y + 2.2, pc.z);
 		scene.add(champ);
-		anims.push((t) => (curseur.visible = Math.sin(t * 3) > 0));
+		// Le message part : une colonne de lumière monte du champ, comme le voyage de Pingu.
+		const colonne = new THREE.Mesh(
+			garder(new THREE.CylinderGeometry(0.5, 1.4, 40, 32, 1, true)),
+			garder(new THREE.MeshBasicMaterial({ color: 0xf2b25c, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }))
+		);
+		colonne.position.set(pc.x, pc.y + 22, pc.z);
+		scene.add(colonne);
+		const matCol = colonne.material as THREE.MeshBasicMaterial;
+		let debut = -1;
+		anims.push((t, u) => {
+			if (Math.abs(u - u0) > PART * 1.1) {
+				debut = -1;
+				return;
+			}
+			if (debut < 0) debut = t;
+			const cycle = (t - debut) % 11;
+			if (cycle < 1.6) ecrireChamp(INVITE, true);
+			else if (cycle < 1.6 + phrase.length * 0.09) ecrireChamp(phrase.slice(0, Math.ceil((cycle - 1.6) / 0.09)), false);
+			else ecrireChamp(phrase, false);
+			const tape = cycle >= 1.6;
+			const larg = tape ? Math.min(1, cc.measureText(affiche).width / 1400) : 0;
+			curseur.position.x = -5.2 + larg * 10.5 + 0.1;
+			curseur.visible = Math.sin(t * 6) > 0;
+			const envoi = 1.6 + phrase.length * 0.09 + 1.2;
+			const k = cycle > envoi ? Math.max(0, 1 - (cycle - envoi) / 3.5) : 0;
+			matCol.opacity = k * 0.55;
+			colonne.scale.set(1 + (1 - k) * 0.6, 1, 1 + (1 - k) * 0.6);
+		});
 	}
 	regrouper(4, avant5);
 
-	// --- 2027 : le papier électronique tombe, la couleur s'en va ---
+	// --- 2027 : l'éblouissement. Des centres de calcul géants, des écrans partout, trop de lumière ---
 	const avant6 = scene.children.length;
 	{
 		const u0 = centre(5);
-		const feuille = garder(new THREE.PlaneGeometry(1.4, 1.9));
-		const encre = garder(texture((c, l) => {
-			bruit(c, l, '#efede6', 14);
-			c.fillStyle = '#2a2a2a';
-			for (let y = 34; y < l - 20; y += 16) c.fillRect(24, y, (l - 48) * (0.5 + Math.random() * 0.5), 5);
-		}));
-		const mat = garder(new THREE.MeshStandardMaterial({ map: encre, side: THREE.DoubleSide, roughness: 1 }));
-		const n = Math.round(160 * dense);
-		const feuilles = new THREE.InstancedMesh(feuille, mat, n);
-		const etat = Array.from({ length: n }, () => ({
-			u: u0 + (Math.random() - 0.5) * PART * 1.1,
-			dx: (Math.random() < 0.5 ? -1 : 1) * (1.8 + Math.random() * 8),
-			y: Math.random() * 16,
-			v: 0.4 + Math.random() * 0.8,
-			r: Math.random() * 6
-		}));
-		feuilles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-		scene.add(feuilles);
+		// Des allées de baies de serveurs, avec leurs diodes qui courent.
+		const baie = garder(new THREE.BoxGeometry(1.6, 7, 1.2));
+		const metal = garder(new THREE.MeshStandardMaterial({ color: 0x1c2733, roughness: 0.35, metalness: 0.7 }));
+		const nb = Math.round(56 * dense);
+		const baies = new THREE.InstancedMesh(baie, metal, nb);
+		const diode = garder(new THREE.PlaneGeometry(1.2, 0.05));
+		const lueurs = garder(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+		const parBaie = 18;
+		const diodes = new THREE.InstancedMesh(diode, lueurs, nb * parBaie);
 		const m = new THREE.Matrix4();
-		const e = new THREE.Euler();
-		const q = new THREE.Quaternion();
-		const un = new THREE.Vector3(1, 1, 1);
-		const v = new THREE.Vector3();
+		const c = new THREE.Color();
+		const vies: number[] = [];
+		for (let k = 0; k < nb; k++) {
+			const cote = k % 2 ? 1 : -1;
+			const u = u0 - PART * 0.45 + (Math.floor(k / 2) / (nb / 2)) * PART * 0.9;
+			const p = chemin(u);
+			const x = p.x + cote * 5.2;
+			m.makeTranslation(x, 2.5, p.z);
+			baies.setMatrixAt(k, m);
+			for (let d = 0; d < parBaie; d++) {
+				m.makeRotationY(cote * -Math.PI / 2).setPosition(x - cote * 0.61, -0.6 + d * 0.36, p.z);
+				diodes.setMatrixAt(k * parBaie + d, m);
+				diodes.setColorAt(k * parBaie + d, c.setHex(d % 5 === 0 ? 0x7cf7ff : 0x2b9fff));
+				vies.push(Math.random() * 10);
+			}
+		}
+		scene.add(baies, diodes);
+		// Des écrans flottants partout, qui répondent tous en même temps.
+		const ecranTex = garder(texture((cx, l) => {
+			const g = cx.createLinearGradient(0, 0, 0, l);
+			g.addColorStop(0, 'rgba(140,240,255,0.95)');
+			g.addColorStop(1, 'rgba(40,120,255,0.55)');
+			cx.fillStyle = g;
+			cx.fillRect(0, 0, l, l);
+			cx.fillStyle = 'rgba(255,255,255,0.9)';
+			for (let y = 30; y < l - 20; y += 22) cx.fillRect(22, y, (l - 44) * (0.35 + Math.random() * 0.65), 8);
+			cx.strokeStyle = 'rgba(255,255,255,0.9)';
+			cx.lineWidth = 6;
+			cx.strokeRect(3, 3, l - 6, l - 6);
+		}));
+		const ecranMat = garder(new THREE.MeshBasicMaterial({ map: ecranTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+		const plan = garder(new THREE.PlaneGeometry(2.4, 1.6));
+		const ecrans: { o: THREE.Mesh; y: number; v: number }[] = [];
+		for (let k = 0; k < Math.round(30 * dense); k++) {
+			const e = new THREE.Mesh(plan, ecranMat);
+			const u = u0 + (Math.random() - 0.5) * PART;
+			const y = 2 + Math.random() * 9;
+			e.position.copy(aCote(u, (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 3), y));
+			e.rotation.y = (Math.random() - 0.5) * 1.2;
+			e.scale.setScalar(0.6 + Math.random() * 1.2);
+			scene.add(e);
+			ecrans.push({ o: e, y, v: Math.random() * 6 });
+		}
+		// Au plafond, des câbles de lumière qui filent vers l'avant.
+		const fil = garder(new THREE.BoxGeometry(0.06, 0.06, PART * LONG));
+		for (let k = 0; k < 7; k++) {
+			const f = new THREE.Mesh(fil, lueurs);
+			const p = chemin(u0);
+			f.position.set(p.x + (k - 3) * 1.4, 9.5 + (k % 2) * 0.4, p.z);
+			scene.add(f);
+		}
 		anims.push((t, u) => {
-			if (Math.abs(u - u0) > PART * 1.2) return;
-			etat.forEach((f, i) => {
-				const y = 16 - ((f.y + t * f.v) % 17);
-				const p = chemin(f.u);
-				v.set(p.x + f.dx + Math.sin(t * 0.7 + f.r) * 0.8, y, p.z);
-				e.set(Math.sin(t * 0.9 + f.r) * 0.9, t * 0.3 + f.r, Math.cos(t * 0.8 + f.r) * 0.5);
-				m.compose(v, q.setFromEuler(e), un);
-				feuilles.setMatrixAt(i, m);
+			if (Math.abs(u - u0) > PART * 1.1) return;
+			for (let i = 0; i < vies.length; i += 3) {
+				const allume = Math.sin(t * 2 + vies[i]) > 0;
+				diodes.setColorAt(i, c.setHex(allume ? 0x7cf7ff : 0x0d3a66));
+			}
+			if (diodes.instanceColor) diodes.instanceColor.needsUpdate = true;
+			ecrans.forEach((e, k) => {
+				e.o.position.y = e.y + Math.sin(t * 0.7 + e.v) * 0.25;
+				e.o.rotation.y += Math.sin(t * 0.3 + k) * 0.002;
 			});
-			feuilles.instanceMatrix.needsUpdate = true;
+			// À la sortie de l'époque, la panne : les lumières s'éteignent.
+			const panne = lisse(u0 + PART * 0.25, u0 + PART * 0.5, u);
+			lueurs.color.setScalar(1 - panne * 0.92);
+			ecranMat.opacity = 1 - panne;
 		});
-		// Une liseuse géante, éteinte, qui garde le dernier texte affiché sans consommer.
-		const liseuse = new THREE.Mesh(garder(new RoundedBoxGeometry(6, 8, 0.4, 3, 0.3)), garder(new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.7 })));
-		const ecranTex = garder(await ecriteau('L’hiver sans réseau', '"Literata Variable"', '#1a1a1a', { taille: 90, largeur: 1024, hauteur: 256 }));
-		const ecran = new THREE.Mesh(garder(new THREE.PlaneGeometry(5.2, 7)), garder(new THREE.MeshStandardMaterial({ color: 0xe7e5de, roughness: 1 })));
-		ecran.position.z = 0.21;
-		const titre = panneau(ecranTex, 5, 1.25);
-		titre.position.set(0, 2, 0.22);
-		liseuse.add(ecran, titre);
-		liseuse.position.copy(aCote(u0 + 0.02, -6, 4.5));
-		liseuse.rotation.y = 0.5;
-		scene.add(liseuse);
 	}
 	regrouper(5, avant6);
+
 
 	// --- 2034 : la sobriété, une ville tracée en ambre, des éoliennes, un robot jardinier ---
 	const avant7 = scene.children.length;
@@ -777,8 +968,11 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		pingu.scale.setScalar(0.8);
 		scene.add(pingu);
 		anims.push((t) => {
-			ailes[0].rotation.z = 0.2 + Math.sin(t * 6) * 0.15;
-			ailes[1].rotation.z = -0.2 - Math.sin(t * 6) * 0.15;
+			// En marche, il bat des ailes ; à l'arrêt, il fait signe de la main.
+			const bat = 0.05 + Math.min(1, allure * 40) * 0.15;
+			ailes[0].rotation.z = 0.2 + Math.sin(t * 6) * bat;
+			const salut = lisse(1.2, 2, repos);
+			ailes[1].rotation.z = THREE.MathUtils.lerp(-0.2 - Math.sin(t * 6) * bat, -2.3 + Math.sin(t * 7) * 0.35, salut);
 		});
 	}
 	const frugal = new THREE.Group();
@@ -793,6 +987,57 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 		frugal.add(graine, halo, lumiere);
 		scene.add(frugal);
 	}
+
+	// --- L'air de chaque époque : de la neige la nuit polaire, des reflets en 2006, de la poussière en 2010,
+	// des étincelles de calcul en 2027, des cendres d'ambre en 2034, de la neige encore à l'aube ---
+	const AIRS: [number, number, number][] = [
+		// couleur, vitesse verticale, taille
+		[0xffffff, 0.5, 0.09],
+		[0x9a7a5a, 0.08, 0.05],
+		[0xffffff, 0.15, 0.05],
+		[0x8c96ff, 0.1, 0.05],
+		[0xffffff, 0.12, 0.04],
+		[0x7cf7ff, -0.6, 0.06],
+		[0xf2b25c, -0.15, 0.05],
+		[0xffffff, 0.35, 0.08]
+	];
+	const nAir = Math.round(900 * dense);
+	const air = new Float32Array(nAir * 3);
+	for (let i = 0; i < nAir * 3; i += 3) {
+		air[i] = (Math.random() - 0.5) * 40;
+		air[i + 1] = Math.random() * 20 - 4;
+		air[i + 2] = -Math.random() * 40;
+	}
+	const geoAir = garder(new THREE.BufferGeometry());
+	geoAir.setAttribute('position', new THREE.BufferAttribute(air, 3));
+	const matAir = garder(new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transparent: true, opacity: 0.7, depthWrite: false }));
+	const nuage = new THREE.Points(geoAir, matAir);
+	nuage.frustumCulled = false;
+	scene.add(nuage);
+	let tAir = 0;
+	anims.push((t, u) => {
+		const e = ereEn(u);
+		const i = Math.floor(e);
+		const j = Math.min(7, i + 1);
+		const f = lisse(0.2, 0.8, e - i);
+		const nuit = 1 - lisse(DEBUT - 0.04, DEBUT + 0.02, u);
+		const [ca, va, ta] = AIRS[i];
+		const [cb, vb, tb] = AIRS[j];
+		matAir.color.setHex(ca).lerp(c2.setHex(cb), f).lerp(c2.setHex(0xffffff), nuit);
+		matAir.size = THREE.MathUtils.lerp(ta, tb, f);
+		const v = THREE.MathUtils.lerp(va, vb, f) * (1 - nuit) + 0.5 * nuit;
+		const dt = Math.min(0.1, t - (tAir || t));
+		tAir = t;
+		const cam = chemin(u);
+		for (let k = 0; k < nAir * 3; k += 3) {
+			air[k + 1] -= v * dt * (0.6 + (k % 7) * 0.1);
+			air[k] += Math.sin(t * 0.5 + k) * dt * 0.2;
+			if (air[k + 1] < -4) air[k + 1] += 24;
+			if (air[k + 1] > 20) air[k + 1] -= 24;
+		}
+		geoAir.attributes.position.needsUpdate = true;
+		nuage.position.set(cam.x, 0, cam.z);
+	});
 
 	// --- Le ciel et la lumière suivent l'époque ---
 	const c1 = new THREE.Color();
@@ -829,7 +1074,13 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 	const vise = new THREE.Vector3();
 	const c2v = new THREE.Vector3();
 	let uCourant = 0;
+	let uAvant = 0;
+	let allure = 0;
+	let repos = 0;
+	const ouFrugal = new THREE.Vector3();
+	const vers = new THREE.Vector3();
 	let derniere = 0;
+	let derniereP = 0;
 	let rx = 0, ry = 0;
 
 	return {
@@ -858,16 +1109,50 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			const up = u + 0.019;
 			const pp = chemin(up);
 			const pa = chemin(Math.min(1.02, up + 0.004));
-			pingu.position.set(pp.x + 1.6, pp.y - 1.9 + Math.abs(Math.sin(t * 3)) * 0.08, pp.z);
+			const dt = Math.min(0.1, Math.max(0.001, t - (derniereP || t)));
+			derniereP = t;
+			allure += (Math.abs(u - uAvant) / dt - allure) * 0.1;
+			uAvant = u;
+			repos = allure < 0.004 ? repos + dt : 0;
+			const marche = Math.min(1, allure * 40);
+			pingu.position.set(pp.x + 1.6, pp.y - 1.9 + Math.abs(Math.sin(t * 7)) * 0.1 * marche, pp.z);
 			pingu.lookAt(pa.x + 1.6, pp.y - 1.9, pa.z);
 			pingu.rotateY(Math.PI);
-			pingu.rotation.z = Math.sin(t * 3) * 0.08;
-			frugal.position.set(pingu.position.x + Math.cos(t * 1.2) * 0.9, pingu.position.y + 1.4 + Math.sin(t * 2) * 0.15, pingu.position.z + Math.sin(t * 1.2) * 0.9);
+			pingu.rotation.z = Math.sin(t * 7) * 0.1 * marche;
+			// Frugal tourne autour de Pingu. Si un souvenir de l'époque est abîmé, il file vers l'année qui grésille.
+			// L'année qu'on a devant soi : celle dont le panneau est entre 4 et 40 mètres.
+			let ie = -1;
+			for (let i = 0; i < 8; i++) {
+				const d = DEBUT + i * PART + 0.012 + 14 / LONG - u;
+				if (d > 0.006 && d < 0.06) ie = i;
+			}
+			const alerte = ie >= 0 && abimees[ie] && !!enseignes[ie];
+			if (alerte) {
+				const b = enseignes[ie].base;
+				vers.set(b.x + Math.cos(t * 2.2) * 3.5, b.y + Math.sin(t * 3) * 0.8, b.z + 0.8);
+			} else {
+				vers.set(pingu.position.x + Math.cos(t * 1.2) * 0.9, pingu.position.y + 1.4 + Math.sin(t * 2) * 0.15, pingu.position.z + Math.sin(t * 1.2) * 0.9);
+			}
+			// Au bout du voyage, Frugal monte rejoindre la nuée : il retourne d'où il vient.
+			if (fin > 0.6) vers.lerp(c2v.copy(centreNuee), lisse(0.6, 1, fin));
+			ouFrugal.lerp(vers, alerte || fin > 0.6 ? 0.03 : 0.12);
+			frugal.position.copy(ouFrugal);
+			// Les années abîmées grésillent par à-coups, sans jamais changer la lumière de l'écran.
+			enseignes.forEach((en, i) => {
+				if (!en) return;
+				const abime = abimees[i];
+				const coup = abime && Math.sin(t * 1.3 + i * 2) > 0.8;
+				const dx = coup ? (Math.sin(t * 37 + i) * 0.35) : 0;
+				en.m.position.set(en.base.x + dx, en.base.y, en.base.z);
+				en.fantomes[0].position.set(en.base.x + dx - (coup ? 0.28 : 0), en.base.y + (coup ? 0.06 : 0), en.base.z + 0.01);
+				en.fantomes[1].position.set(en.base.x + dx + (coup ? 0.28 : 0), en.base.y, en.base.z + 0.02);
+				for (const f of en.fantomes) (f.material as THREE.MeshBasicMaterial).opacity = coup ? 0.45 : abime ? 0.08 : 0;
+			});
 			soleil.position.set(ici.x - 20, ici.y + 30, ici.z + 10);
 			soleil.target.position.copy(devant);
 			teinter(u);
 			const e = (u - DEBUT) / PART - 0.5;
-			for (const { g, i } of groupes) g.visible = i < 0 ? u < DEBUT + PART * 0.7 : Math.abs(e - i) < (i === 7 ? 1.6 : i === 3 ? 0.72 : 0.95);
+			for (const { g, i } of groupes) g.visible = i < 0 ? u < DEBUT + PART * 0.7 : Math.abs(e - i) < (i === 7 ? 1.6 : i === 3 ? 0.72 : 0.82);
 			for (const a of anims) a(t, u);
 			rendu.render(scene, camera);
 		},
@@ -877,6 +1162,7 @@ export async function creerMonde(toile: HTMLCanvasElement, opts: { etroit: boole
 			camera.updateProjectionMatrix();
 		},
 		reveler: (k) => reveler(k),
+		abimer: (eres) => (abimees = eres),
 		detruire() {
 			scene.traverse((o) => {
 				const m = o as THREE.Mesh;

@@ -241,6 +241,7 @@
 				<h3 id="plan-visite">La visite</h3>
 				<div class="actions">
 					<button class="renvoi" onclick={() => puis(revoirIntro)}>Revoir l’ouverture</button>
+					<a class="renvoi" href="/histoire">L’histoire</a>
 					<a class="renvoi" href="/a-propos">À propos et crédits</a>
 					{#if confirme}
 						<div class="confirmation" role="group" aria-labelledby="plan-question">

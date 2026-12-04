@@ -22,13 +22,14 @@ export function basculerLoupe(valeur = !visite.loupe) {
 	visite.loupe = valeur;
 	son.jouer(valeur ? 'ouvre' : 'ferme');
 	if (valeur) {
-		// La loupe s'utilise sur les fiches : on quitte le couloir 3D pour la page à lire.
-		visite.galerie = false;
+		// La loupe s'utilise sur les fiches, dans la page comme dans le monde 3D.
 		visite.jeu = false;
 		if (!loupeExpliquee) {
 			loupeExpliquee = true;
 			enquete.dire(
-				'Loupe sortie. Les détails que je peux vérifier sont soulignés. Clique sur celui qui cloche.',
+				visite.galerie
+					? 'Loupe sortie. Ouvre un souvenir : les détails que je peux vérifier y sont soulignés. Clique sur celui qui cloche.'
+					: 'Loupe sortie. Les détails que je peux vérifier sont soulignés. Clique sur celui qui cloche.',
 				'ecoute'
 			);
 		}

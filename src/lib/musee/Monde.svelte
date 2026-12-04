@@ -1,15 +1,19 @@
 <script lang="ts">
 	// Le musée en trois dimensions : on suit Pingu dans sa mémoire, d'une époque à l'autre.
 	// Le défilement fait avancer la caméra ; le panneau raconte l'époque et ouvre ses souvenirs
-	// dans la page à lire, où la loupe et les fiches complètes attendent.
+	// sur place, en fiche complète, sans quitter le monde. La loupe y marche comme dans la page.
 	import { onMount, tick } from 'svelte';
 	import { revoirIntro } from '../commandes';
+	import { ANOMALIES } from '../donnees/anomalies';
 	import { ERES } from '../donnees/eres';
 	import { OEUVRES } from '../donnees/oeuvres';
+	import { enquete } from '../enquete.svelte';
 	import { visite } from '../etat.svelte';
 	import { soignerTexte } from '../typo';
 	import { son } from '../son/moteur';
+	import type { EreId } from '../types';
 	import type { Monde } from '../monde/scene';
+	import FicheMonde from './FicheMonde.svelte';
 
 	/** Distance de molette pour tout le voyage, en écrans. */
 	const ECRANS = 11;
@@ -38,9 +42,14 @@
 	const auBout = $derived(u > DEBUT + 7.55 * PART);
 
 	// L'époque traversée devient l'époque du musée : Frugal la commente, le son change d'ambiance.
+	let derniere: EreId | null = null;
 	$effect(() => {
 		const id = ere?.id;
-		if (!id || visite.ere === id) return;
+		if (!id) return;
+		// Comme dans la page : la comète change de nom chaque fois qu'on quitte sa salle.
+		if (derniere === 'e2014' && id !== 'e2014') enquete.bascule = !enquete.bascule;
+		derniere = id;
+		if (visite.ere === id) return;
 		visite.ere = id;
 		if (visite.son) son.ambiance(id);
 	});
@@ -136,6 +145,20 @@
 		}
 	}
 
+	/** Ouvre un souvenir en fiche, par-dessus le monde. */
+	function ouvrir(id: string) {
+		fiche = id;
+	}
+
+	/** Referme la fiche : le focus revient au souvenir correspondant dans le récit. */
+	async function fermer() {
+		const id = fiche;
+		fiche = null;
+		await tick();
+		const bouton = id ? racine?.querySelector<HTMLElement>(`[data-fiche="${id}"]`) : null;
+		(bouton ?? racine)?.focus({ preventScroll: true });
+	}
+
 	function touches(e: KeyboardEvent) {
 		if (!visite.galerie || visite.menu || visite.panneau || e.ctrlKey || e.metaKey || e.altKey) return;
 		const el = e.target as HTMLElement | null;
@@ -163,7 +186,7 @@
 		}
 		let fini = false;
 		import('../monde/scene')
-			.then(({ creerMonde }) => creerMonde(toile, { etroit }))
+			.then(({ creerMonde }) => creerMonde(toile, { etroit, saisie: visite.saisie }))
 			.then((m) => {
 				if (fini) return m.detruire();
 				monde = m;
@@ -187,10 +210,19 @@
 		if (echec) visite.galerie = false;
 	});
 
-	// Le plan du musée et le rail demandent une salle : la caméra y va.
+	// Le plan du musée et le rail demandent une salle : la fiche ouverte se range, la caméra y va.
 	$effect(() => {
 		const c = visite.cible3d;
-		if (c && racine) versSalle(c.salle - 1);
+		if (c && racine) {
+			fiche = null;
+			versSalle(c.salle - 1);
+		}
+	});
+
+	// Le monde montre les époques dont un souvenir reste abîmé.
+	$effect(() => {
+		const abimees = ERES.map((e) => ANOMALIES.some((a) => a.ere === e.id && !visite.estRepare(a.id)));
+		if (pret && monde) monde.abimer(abimees);
 	});
 </script>
 
@@ -212,7 +244,7 @@
 >
 	<canvas bind:this={toile} aria-hidden="true"></canvas>
 
-	<div class="hud">
+	<div class="hud" inert={fiche !== null}>
 		{#if salle < 0}
 			<div class="accueil">
 				<p class="sur">Le musée des réussites de l’Humanité, 2006 → 2046</p>
@@ -222,6 +254,7 @@
 					dans sa mémoire. La petite lumière qui le suit, c’est Frugal.
 				</p>
 				<p class="indice"><span aria-hidden="true">↓</span> Faites défiler pour le suivre</p>
+				<a class="vers-histoire" href="/histoire">Lire son histoire</a>
 			</div>
 		{:else if ere && !auBout}
 			{#key ere.id}
@@ -233,7 +266,7 @@
 					<ul class="souvenirs" aria-label="Souvenirs de cette époque">
 						{#each souvenirs as o (o.id)}
 							<li>
-								<button onclick={() => sortir(o.id)}>
+								<button data-fiche={o.id} aria-haspopup="dialog" onclick={() => ouvrir(o.id)}>
 									<span class="an">{o.annee}</span>
 									<span class="titre">{o.titre}</span>
 								</button>
@@ -269,13 +302,17 @@
 
 		<div class="liens">
 			<button onclick={revoirIntro}>Revoir l’ouverture</button>
-			<button onclick={() => sortir(ere ? `salle-${ere.salle}` : 'entree')}>Lire en page</button>
+			<button onclick={() => sortir(ere ? `salle-${ere.salle}` : 'entree')}>Version texte</button>
 		</div>
 
 		{#if !pret}
 			<p class="charge" role="status">La mémoire de Pingu se charge…</p>
 		{/if}
 	</div>
+
+	{#if fiche}
+		<FicheMonde id={fiche} onaller={(id) => (fiche = id)} onfermer={fermer} />
+	{/if}
 </div>
 
 <style>
@@ -314,6 +351,7 @@
 		pointer-events: none;
 		font-family: var(--f-guide);
 	}
+	.hud a,
 	.hud button {
 		pointer-events: auto;
 	}
@@ -360,6 +398,14 @@
 		line-height: 1.55;
 		color: #d9d6cf;
 		text-shadow: 0 1px 18px rgba(4, 6, 14, 0.8);
+	}
+	.vers-histoire {
+		margin-top: 1rem;
+		padding: 0.6rem 1rem;
+		color: var(--ambre, #f2b25c);
+		font-size: 0.95rem;
+		text-decoration: underline;
+		text-underline-offset: 0.25em;
 	}
 	.indice {
 		margin-top: 2.4rem;
@@ -522,15 +568,18 @@
 	.e-e2022 .souvenirs .an {
 		color: #5d6b0c;
 	}
+	/* 2027 : l'éblouissement, un écran de verre lumineux qui en fait trop. */
 	.e-e2027 {
-		--fond-r: #e9e7e0;
-		--encre-r: #141414;
-		--vif-r: #141414;
-		--sur-vif-r: #e9e7e0;
-		--rayon-r: 2px;
-		--police-r: 'Literata Variable', Georgia, serif;
-		box-shadow: none;
-		border: 1px solid #141414;
+		--fond-r: linear-gradient(160deg, rgba(10, 40, 70, 0.78), rgba(4, 18, 36, 0.86));
+		--encre-r: #e8fbff;
+		--vif-r: #7cf7ff;
+		--sur-vif-r: #04121f;
+		--rayon-r: 16px;
+		--police-r: 'Poppins', sans-serif;
+		border: 1px solid rgba(124, 247, 255, 0.55);
+		box-shadow:
+			0 0 0 1px rgba(124, 247, 255, 0.15),
+			0 0 40px rgba(60, 200, 255, 0.35);
 	}
 	.e-e2034 {
 		--fond-r: rgba(18, 15, 13, 0.9);
